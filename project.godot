@@ -1,0 +1,41 @@
+; Godot 4 native project for Bikini Bottom Defense.
+config_version=5
+
+[application]
+
+config/name="比奇堡保卫战"
+config/description="海绵宝宝主题中文横向塔防十五关冒险游戏，包含逐关解锁、图鉴和存档"
+run/main_scene="res://godot/scenes/Main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.015, 0.18, 0.28, 1)
+
+[audio]
+
+driver/enable_input=false
+
+[input]
+
+pause_game={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":32,"unicode":32)]
+}
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=true

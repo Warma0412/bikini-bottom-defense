@@ -1,0 +1,152 @@
+{
+	"format": "SVG 160x160",
+	"generated_by": "godot/tools/generate_art_assets.gd",
+	"defenders": [
+		{
+			"id": "spongebob",
+			"name": "海绵宝宝",
+			"path": "res://godot/assets/generated/defenders/spongebob.svg"
+		},
+		{
+			"id": "patrick",
+			"name": "派大星",
+			"path": "res://godot/assets/generated/defenders/patrick.svg"
+		},
+		{
+			"id": "squidward",
+			"name": "章鱼哥",
+			"path": "res://godot/assets/generated/defenders/squidward.svg"
+		},
+		{
+			"id": "sandy",
+			"name": "珊迪",
+			"path": "res://godot/assets/generated/defenders/sandy.svg"
+		},
+		{
+			"id": "krabs",
+			"name": "蟹老板",
+			"path": "res://godot/assets/generated/defenders/krabs.svg"
+		},
+		{
+			"id": "gary",
+			"name": "小蜗",
+			"path": "res://godot/assets/generated/defenders/gary.svg"
+		},
+		{
+			"id": "puff",
+			"name": "泡芙老师",
+			"path": "res://godot/assets/generated/defenders/puff.svg"
+		},
+		{
+			"id": "pearl",
+			"name": "珍珍",
+			"path": "res://godot/assets/generated/defenders/pearl.svg"
+		},
+		{
+			"id": "karen",
+			"name": "凯伦",
+			"path": "res://godot/assets/generated/defenders/karen.svg"
+		},
+		{
+			"id": "jellyfish",
+			"name": "水母",
+			"path": "res://godot/assets/generated/defenders/jellyfish.svg"
+		},
+		{
+			"id": "larry",
+			"name": "拉里",
+			"path": "res://godot/assets/generated/defenders/larry.svg"
+		},
+		{
+			"id": "grill",
+			"name": "蟹堡烤炉",
+			"path": "res://godot/assets/generated/defenders/grill.svg"
+		},
+		{
+			"id": "spongebob_karate",
+			"name": "空手道海绵宝宝",
+			"path": "res://godot/assets/generated/defenders/spongebob_karate.svg"
+		},
+		{
+			"id": "spongebob_jelly",
+			"name": "捕水母海绵宝宝",
+			"path": "res://godot/assets/generated/defenders/spongebob_jelly.svg"
+		},
+		{
+			"id": "sandy_lasso",
+			"name": "牛仔珊迪",
+			"path": "res://godot/assets/generated/defenders/sandy_lasso.svg"
+		},
+		{
+			"id": "squidward_conductor",
+			"name": "指挥家章鱼哥",
+			"path": "res://godot/assets/generated/defenders/squidward_conductor.svg"
+		}
+	],
+	"enemies": [
+		{
+			"id": "anchovy",
+			"name": "小咸鱼",
+			"path": "res://godot/assets/generated/enemies/anchovy.svg"
+		},
+		{
+			"id": "bucket_anchovy",
+			"name": "铁桶咸鱼",
+			"path": "res://godot/assets/generated/enemies/bucket_anchovy.svg"
+		},
+		{
+			"id": "speedy_anchovy",
+			"name": "飞鳍咸鱼",
+			"path": "res://godot/assets/generated/enemies/speedy_anchovy.svg"
+		},
+		{
+			"id": "puffer_bandit",
+			"name": "气鼓鼓河豚",
+			"path": "res://godot/assets/generated/enemies/puffer_bandit.svg"
+		},
+		{
+			"id": "shell_crab",
+			"name": "圆壳寄居蟹",
+			"path": "res://godot/assets/generated/enemies/shell_crab.svg"
+		},
+		{
+			"id": "urchin_roller",
+			"name": "滚刺海胆",
+			"path": "res://godot/assets/generated/enemies/urchin_roller.svg"
+		},
+		{
+			"id": "bubble_jelly",
+			"name": "泡泡水母",
+			"path": "res://godot/assets/generated/enemies/bubble_jelly.svg"
+		},
+		{
+			"id": "ghost_anchovy",
+			"name": "幽光咸鱼",
+			"path": "res://godot/assets/generated/enemies/ghost_anchovy.svg"
+		},
+		{
+			"id": "eel_raider",
+			"name": "电鳗射手",
+			"path": "res://godot/assets/generated/enemies/eel_raider.svg"
+		},
+		{
+			"id": "balloon_puffer",
+			"name": "气球河豚",
+			"path": "res://godot/assets/generated/enemies/balloon_puffer.svg"
+		},
+		{
+			"id": "shark_ball",
+			"name": "鲨鱼球",
+			"path": "res://godot/assets/generated/enemies/shark_ball.svg"
+		},
+		{
+			"id": "anchovy_king",
+			"name": "咸鱼王",
+			"path": "res://godot/assets/generated/enemies/anchovy_king.svg"
+		}
+	],
+	"ui": [
+		"krabby_patty.svg",
+		"bubble.svg"
+	]
+}

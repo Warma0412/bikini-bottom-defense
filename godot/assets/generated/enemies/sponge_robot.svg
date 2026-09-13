@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<defs>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+    <feDropShadow dx="0" dy="7" stdDeviation="4" flood-color="#08293D" flood-opacity=".36"/>
+  </filter>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/>
+    <stop offset=".45" stop-color="#FFFFFF" stop-opacity=".1"/>
+    <stop offset="1" stop-color="#062D46" stop-opacity=".2"/>
+  </linearGradient>
+</defs>
+
+<ellipse cx="80" cy="142" rx="48" ry="10" fill="#08293D" opacity=".22"/>
+<g filter="url(#shadow)" stroke="#123B52" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+
+<rect x="37" y="32" width="86" height="96" rx="8" fill="#c8b84c"/>
+<rect x="47" y="45" width="66" height="37" rx="4" fill="#273947"/>
+<circle cx="64" cy="63" r="8" fill="#F04A4D"/>
+<circle cx="96" cy="63" r="8" fill="#F04A4D"/>
+<path d="M61 98 L99 98 M48 127 L38 146 M112 127 L122 146 M37 75 L15 99 M123 75 L145 99" fill="none" stroke="#8F999E" stroke-width="9"/>
+<path d="M80 32 L80 15 L94 8" fill="none" stroke="#8F999E" stroke-width="5"/>
+<circle cx="97" cy="8" r="6" fill="#F04A4D"/>
+
+</g>
+</svg>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#063a5b" />
+    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="《比奇堡保卫战》Three.js 3D 中文塔防游戏，包含十五关冒险、角色解锁、图鉴与本地存档。"
+    />
+    <title>比奇堡保卫战 · 菠萝屋防线</title>
+    <script type="module">
+      if (import.meta.hot?.on) {
+        import.meta.hot.on('vite:error', (error) => {
+          if (error.err) {
+            console.error(
+              [error.err.message, error.err.frame].filter(Boolean).join('\n'),
+            )
+          }
+        })
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

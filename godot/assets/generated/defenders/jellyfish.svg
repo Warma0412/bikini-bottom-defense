@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<defs>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+    <feDropShadow dx="0" dy="7" stdDeviation="4" flood-color="#08293D" flood-opacity=".36"/>
+  </filter>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity=".7"/>
+    <stop offset=".45" stop-color="#FFFFFF" stop-opacity=".1"/>
+    <stop offset="1" stop-color="#062D46" stop-opacity=".2"/>
+  </linearGradient>
+</defs>
+
+<ellipse cx="80" cy="142" rx="48" ry="10" fill="#08293D" opacity=".22"/>
+<g filter="url(#shadow)" stroke="#123B52" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+
+<path d="M31 77 Q31 29 80 24 Q129 29 129 77 Q103 91 80 77 Q55 92 31 77 Z" fill="#f17db5" fill-opacity=".88"/>
+<path d="M43 79 Q36 105 51 131 M64 82 Q57 112 69 140 M88 82 Q99 108 90 137 M111 78 Q126 107 112 133" fill="none" stroke="#f17db5" stroke-width="8"/>
+<circle cx="62" cy="57" r="5" fill="#123B52" stroke="none"/>
+<circle cx="96" cy="57" r="5" fill="#123B52" stroke="none"/>
+<path d="M53 39 Q80 25 108 42" fill="none" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="6"/>
+<path d="M46 108 L66 98 L80 118 L100 96 L119 108" fill="none" stroke="#B8FBFF" stroke-width="4"/>
+
+</g>
+</svg>
