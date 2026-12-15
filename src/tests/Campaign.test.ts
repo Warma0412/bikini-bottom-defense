@@ -9,20 +9,28 @@ import {
   buildWave,
   cellWorld,
   defaultSave,
-} from '../three/data'
+} from '../campaign/data'
 
-describe('Three.js 战役数据', () => {
-  it('包含 15 关、16 名守卫与 12 类海怪', () => {
+describe('手绘战役数据', () => {
+  it('包含 15 关、24 款守卫与 18 类海怪', () => {
     expect(LEVELS).toHaveLength(15)
-    expect(DEFENDERS).toHaveLength(16)
-    expect(ENEMIES).toHaveLength(12)
+    expect(DEFENDERS).toHaveLength(24)
+    expect(ENEMIES).toHaveLength(18)
+    expect(new Set([...DEFENDERS, ...ENEMIES].map(unit => unit.id)).size).toBe(42)
   })
 
   it('每关奖励唯一且引用有效角色', () => {
-    const rewards = LEVELS.map((level) => level.rewardDefender)
+    const rewards = LEVELS.flatMap(level => [level.rewardDefender, ...(level.bonusDefender ? [level.bonusDefender] : [])])
 
-    expect(new Set(rewards).size).toBe(LEVELS.length)
+    expect(new Set(rewards).size).toBe(rewards.length)
     expect(rewards.every((id) => DEFENDER_MAP[id])).toBe(true)
+    expect(new Set([...defaultSave().unlockedDefenders, ...rewards]).size).toBe(DEFENDERS.length)
+  })
+
+  it('五种海绵形态各有独立的技能和分类', () => {
+    const forms = DEFENDERS.filter(d => d.family.startsWith('sponge'))
+    expect(new Set(forms.map(d => d.family)).size).toBe(5)
+    expect(new Set(forms.map(d => d.ability))).toEqual(new Set(['projectile', 'melee', 'lightning', 'freeze', 'heal']))
   })
 
   it('按单路、三路、五路逐步开放战场', () => {
@@ -45,25 +53,28 @@ describe('Three.js 战役数据', () => {
       expect(wave.every((event) => level.activeRows.includes(event.row))).toBe(true)
       expect(wave.every((event, index) => index === 0 || event.at >= wave[index - 1].at)).toBe(true)
     }
-    expect(buildWave(LEVELS[14]).at(-1)?.kind).toBe('anchovy_king')
+    expect(buildWave(LEVELS[14]).at(-1)?.kind).toBe('plankton_scout')
   })
 
-  it('默认存档仅开放首关和初始海绵宝宝', () => {
+  it('默认存档可用泡泡射手和大厨形态', () => {
     expect(defaultSave()).toEqual({
       highestUnlockedLevel: 1,
       completedLevels: [],
-      unlockedDefenders: ['spongebob'],
+      unlockedDefenders: ['spongebob', 'spongebob_chef'],
       seenEnemies: [],
     })
   })
 
-  it('居民挑战开放五路、全部海怪并提供充足初始资源', () => {
+  it('蟹堡狂欢节开放五路、全部海怪并提供充足初始资源', () => {
     expect(CHALLENGE_LEVEL.activeRows).toEqual([0, 1, 2, 3, 4])
-    expect(CHALLENGE_LEVEL.enemyPool).toHaveLength(ENEMIES.length - 1)
+    expect(CHALLENGE_LEVEL.enemyPool).toEqual(
+      ENEMIES.filter(e=>e.id!=='plankton_scout' && e.id!=='plankton_cousin').map(e=>e.id)
+    )
+    expect(LEVELS.every(level=>buildWave(level).every(event=>event.kind!=='plankton_cousin'))).toBe(true)
     expect(CHALLENGE_LEVEL.initialResources).toBeGreaterThan(
       DEFENDERS.reduce((total, defender) => total + defender.cost, 0),
     )
-    expect(buildWave(CHALLENGE_LEVEL).at(-1)?.kind).toBe('anchovy_king')
+    expect(buildWave(CHALLENGE_LEVEL).at(-1)?.kind).toBe('plankton_scout')
   })
 
   it('逻辑格中心在横向与纵向上保持固定间距', () => {

@@ -13,13 +13,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],
-          three: ['three'],
-          'three-postprocessing': [
-            'three/addons/postprocessing/EffectComposer.js',
-            'three/addons/postprocessing/OutputPass.js',
-            'three/addons/postprocessing/RenderPass.js',
-            'three/addons/postprocessing/UnrealBloomPass.js',
-          ],
         },
       },
     },

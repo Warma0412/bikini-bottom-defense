@@ -1,0 +1,4 @@
+.lobby-header{position:absolute;top:3%;right:2.5%;display:flex;gap:.7em;z-index:6;font-size:clamp(13px,2.3vh,29px)}
+.lobby-header .icon-button{border-width:max(2px,.14em)}
+.lobby-header .icon-button:first-child.active:after{content:"";width:76%;height:.16em;transform:rotate(-45deg);position:absolute;background:currentColor;box-shadow:0 1px #ffa26e}
+.title-art svg{width:100%;display:block;overflow:visible}

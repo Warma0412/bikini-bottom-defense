@@ -1,10 +1,13 @@
-import type * as THREE from 'three'
+import type { Point } from './point'
 
 export type GamePhase = 'campaign' | 'loadout' | 'playing' | 'paused' | 'victory' | 'defeat'
 export type GameMode = 'adventure' | 'challenge'
 
 export type Ability =
+  | 'chorus' | 'bounce' | 'shock' | 'root' | 'thorns' | 'prism'
   | 'projectile'
+  | 'heal'
+  | 'freeze'
   | 'produce'
   | 'block'
   | 'pierce'
@@ -28,6 +31,7 @@ export interface DefenderConfig {
   cost: number
   health: number
   damage: number
+  healing?: number
   interval: number
   cooldown: number
   ability: Ability
@@ -66,6 +70,7 @@ export interface LevelConfig {
   duration: number
   initialResources: number
   rewardDefender: string
+  bonusDefender?: string
   newEnemy?: string
   special?: 'rush' | 'bounty' | 'boss'
 }
@@ -93,11 +98,16 @@ export interface GameSnapshot {
   highestUnlockedLevel: number
   cooldowns: Record<string, number>
   speed: number
+  waiting?: boolean
+  intro?: number
+  slots?: number
+  retiring: boolean
   migrating: boolean
   movingResidentId: number | null
   loadout: string[]
   eligibleResidents: string[]
   enemiesRemaining: number
+  incoming?: { at: number; row: number; kind: string }
   storageAvailable: boolean
   toast: string
   unlockId: string
@@ -116,13 +126,15 @@ export interface DefenderUnit {
   health: number
   maxHealth: number
   attackClock: number
+  combo?:number
   produceClock: number
-  group: THREE.Group
-  visual: THREE.Group
+  position: Point
+  offset: Point
+  spawn: number
   hurt: number
   attackPulse: number
   age: number
-  relocation: { offset: THREE.Vector3; elapsed: number } | null
+  relocation: { offset: Point; elapsed: number } | null
 }
 
 export interface EnemyUnit {
@@ -137,10 +149,15 @@ export interface EnemyUnit {
   slowUntil: number
   shifted: boolean
   charged: boolean
-  group: THREE.Group
-  visual: THREE.Group
+  position: Point
   hurt: number
   stunUntil: number
+  frozenUntil: number
+  hasteUntil?: number
+  tangledUntil?: number
+  vault?: { time:number, from:number }
+  buried?: boolean
+  pulseAt?: number
   attackPulse: number
 }
 
@@ -153,13 +170,16 @@ export interface ProjectileUnit {
   hitsLeft: number
   radius: number
   hitIds: Set<number>
-  mesh: THREE.Mesh
+  position: Point
+  angle: number
+  origin: Point
+  delivery?: { age: number; row: number; col: number; destination: Point }
 }
 
 export interface ResourceUnit {
   id: number
   value: number
-  group: THREE.Group
-  target: THREE.Vector3
+  position: Point
+  target: Point
   age: number
 }

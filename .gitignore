@@ -34,3 +34,9 @@ godot-gameplay*.png
 *.njsproj
 *.sln
 *.sw?
+
+# Generated local releases
+/progress.md
+/比奇堡保卫战.html
+/比奇堡保卫战*.zip
+/预览/
