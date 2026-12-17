@@ -2,6 +2,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
+import {seedCompletedStory} from './roster-fixture.mjs'
 
 const url=process.argv[2]??new URL('../比奇堡保卫战.html',import.meta.url).href
 const out=fileURLToPath(new URL('../.trae/screenshots/v6/',import.meta.url))
@@ -23,6 +24,7 @@ try{
     })
     const positions=async()=>Promise.all(['.modal>header','.modal>header button','.gallery-tabs'].map(x=>page.locator(x).boundingBox()))
     const client=await page.context().newCDPSession(page)
+    await seedCompletedStory(page)
     await page.goto(url)
     await press('角色图鉴')
     await grid.waitFor()
@@ -81,7 +83,7 @@ try{
     assert.deepEqual(await close.boundingBox(),atTop)
     await press('关闭')
     await page.locator('.modal').waitFor({state:'hidden'})
-    await press('冒险地图')
+    await press('选择关卡')
     await page.locator('.level-strip').waitFor()
     await settled()
     const mapTop=await close.boundingBox()

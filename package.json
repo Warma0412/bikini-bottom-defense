@@ -1,7 +1,7 @@
 {
   "name": "bikini-bottom-defense",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "check": "tsc -b --noEmit",
     "test": "vitest run",
+    "balance": "node tools/balance.mjs",
     "offline": "node tools/build-offline.mjs",
     "test:offline": "node tools/verify-offline.mjs",
     "test:pier": "node tools/verify-pier.mjs",
@@ -18,7 +19,8 @@
     "test:ink": "node tools/verify-ink.mjs",
     "test:audio": "node tools/verify-audio.mjs",
     "soundtrack": "node tools/export-soundtrack.mjs",
-    "test:browser": "npm run test:offline && npm run test:ink && npm run test:cast && npm run test:scroll && npm run test:pier"
+    "test:story": "node tools/verify-story.mjs",
+    "test:browser": "npm run test:offline && npm run test:story && npm run test:ink && npm run test:cast && npm run test:scroll && npm run test:pier"
   },
   "dependencies": {
     "clsx": "^2.1.1",

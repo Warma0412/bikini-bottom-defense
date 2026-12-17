@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { newcomers } from '../campaign/log'
 import {
   CHALLENGE_LEVEL,
+  CHAPTERS,
+  CHAPTER_SIZE,
   DEFENDERS,
   DEFENDER_MAP,
   ENEMIES,
@@ -12,15 +15,25 @@ import {
 } from '../campaign/data'
 
 describe('手绘战役数据', () => {
-  it('包含 15 关、24 款守卫与 18 类海怪', () => {
-    expect(LEVELS).toHaveLength(15)
+  it('包含 5 章 30 关、24 位伙伴与 18 种对手', () => {
+    expect(LEVELS).toHaveLength(30)
+    expect(CHAPTERS).toHaveLength(5)
+    expect(CHAPTER_SIZE).toBe(6)
+    LEVELS.forEach((level, i) => {
+      expect(level.id).toBe(i + 1)
+      expect(level.chapter).toBe(CHAPTERS[Math.floor(i / CHAPTER_SIZE)])
+    })
     expect(DEFENDERS).toHaveLength(24)
     expect(ENEMIES).toHaveLength(18)
     expect(new Set([...DEFENDERS, ...ENEMIES].map(unit => unit.id)).size).toBe(42)
   })
 
-  it('每关奖励唯一且引用有效角色', () => {
-    const rewards = LEVELS.flatMap(level => [level.rewardDefender, ...(level.bonusDefender ? [level.bonusDefender] : [])])
+  it('前五关依次招募新伙伴，后续每关最多解锁一位，终章仍有新伙伴', () => {
+    const rewards = LEVELS.map(level => level.rewardDefender).filter(Boolean)
+    expect(rewards).toHaveLength(DEFENDERS.length - 2)
+    expect(LEVELS.slice(0,5).map(level => level.rewardDefender)).toEqual(['patrick', 'squidward', 'gary', 'sandy', 'spongebob_chef'])
+    expect(LEVELS.every(level => !level.bonusDefender)).toBe(true)
+    expect(LEVELS.slice(-CHAPTER_SIZE).some(level => level.rewardDefender)).toBe(true)
 
     expect(new Set(rewards).size).toBe(rewards.length)
     expect(rewards.every((id) => DEFENDER_MAP[id])).toBe(true)
@@ -53,14 +66,44 @@ describe('手绘战役数据', () => {
       expect(wave.every((event) => level.activeRows.includes(event.row))).toBe(true)
       expect(wave.every((event, index) => index === 0 || event.at >= wave[index - 1].at)).toBe(true)
     }
-    expect(buildWave(LEVELS[14]).at(-1)?.kind).toBe('plankton_scout')
+    expect(buildWave(LEVELS.at(-1)!).at(-1)).toMatchObject({ kind: 'plankton_scout', row: 2 })
   })
 
-  it('默认存档可用泡泡射手和大厨形态', () => {
+  it('每关至多首次遇见一类对手，三波均与旗帜对齐，无漏报或提前出场', () => {
+    const seen = new Set<string>()
+    for (const level of LEVELS) {
+      const wave = buildWave(level)
+      const enemies = [...new Set(wave.map(e => e.kind))]
+      expect(enemies).toEqual(level.enemyPool)
+      expect(enemies.filter(id => !seen.has(id))).toEqual(level.newEnemy ? [level.newEnemy] : [])
+      for (const kind of enemies) seen.add(kind)
+      for (const at of [6, level.duration * .36, level.duration * .73]) {
+        expect(wave.some(e => e.at === at)).toBe(true)
+      }
+      expect(new Set(wave.map(e => e.row))).toEqual(new Set(level.activeRows))
+      expect(wave.at(-1)!.at).toBeLessThan(level.duration)
+    }
+    expect(seen).toEqual(new Set(ENEMIES.map(e => e.id).filter(id => id !== 'plankton_cousin')))
+  })
+
+  it('开局介绍两位伙伴，之后每种来敌只介绍一次，包括分散的亲戚', () => {
+    const log: string[] = []
+    for (const level of LEVELS) {
+      const debut = newcomers(level, log, [])
+      if (level.id === 1) expect(debut).toEqual(['spongebob', 'krabs', 'anchovy'])
+      if (level.newEnemy === 'plankton_family') expect(debut).toEqual(['plankton_family', 'plankton_cousin'])
+      log.push(...debut)
+      expect(newcomers(level, log, [])).toEqual([])
+    }
+    expect(log).toHaveLength(ENEMIES.length + 2)
+    expect(log).toEqual(expect.arrayContaining(ENEMIES.map(e => e.id)))
+  })
+
+  it('默认存档只有基础射手和生产蟹堡的蟹老板', () => {
     expect(defaultSave()).toEqual({
       highestUnlockedLevel: 1,
       completedLevels: [],
-      unlockedDefenders: ['spongebob', 'spongebob_chef'],
+      unlockedDefenders: ['spongebob', 'krabs'],
       seenEnemies: [],
     })
   })
@@ -74,7 +117,9 @@ describe('手绘战役数据', () => {
     expect(CHALLENGE_LEVEL.initialResources).toBeGreaterThan(
       DEFENDERS.reduce((total, defender) => total + defender.cost, 0),
     )
-    expect(buildWave(CHALLENGE_LEVEL).at(-1)?.kind).toBe('plankton_scout')
+    const wave = buildWave(CHALLENGE_LEVEL)
+    expect(wave.at(-1)?.kind).toBe('plankton_scout')
+    expect(new Set(wave.slice(0,-1).map(event=>event.kind))).toEqual(new Set(CHALLENGE_LEVEL.enemyPool))
   })
 
   it('逻辑格中心在横向与纵向上保持固定间距', () => {

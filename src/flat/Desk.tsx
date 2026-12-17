@@ -82,7 +82,7 @@ const Gauge=memo(Tide)
 type DeskProps={game:BeachGame,s:GameSnapshot,gallery:()=>void,settings:()=>void,children:ReactNode}
 export function Desk({game,s,children,settings,gallery}:DeskProps){
   const island=s.levelId<0
-  const teach=s.levelId===1 && s.phase==='playing' && !s.stats.placed && !s.waiting && !s.retiring && !s.migrating
+  const teach=s.tutorial
   const remaining=island?s.enemiesRemaining/(s.enemiesRemaining+s.stats.defeated||1):1-s.progress
   return <div className="desk">
     <PhoneTitle/>
@@ -98,9 +98,9 @@ export function Desk({game,s,children,settings,gallery}:DeskProps){
           </g>
         </svg>
       </button>
-      {teach&&!s.selectedDefenderId&&<div className="tutorial-hand"><Hand/><b>点击海绵宝宝</b></div>}
+      {teach&&!s.selectedDefenderId&&<div className="tutorial-hand" style={{left:(10+5.21*s.loadout.indexOf(teach.kind))+'em'}}><Hand/><b>{teach.kind==='krabs'?'让蟹老板做蟹堡':'点击海绵宝宝'}</b></div>}
     </section>
-    {teach&&s.selectedDefenderId&&<div className="tutorial-place">放到这格试试</div>}
+    {teach&&s.selectedDefenderId&&<div className="tutorial-place" style={{left:teach.x,top:teach.y}}>放到这格试试</div>}
     {s.levelId<0&&<div className="wave-name"><button className="pier-key" aria-label={'战斗速度 '+s.speed+' 倍'} onClick={()=>game.setSpeed()}><FastForward/>{s.speed}×</button>{s.waveLabel} <span>·</span> 剩 {s.enemiesRemaining}</div>}
     <button className="flag-menu" aria-label="菜单" onClick={()=>game.togglePause()}><FlagMenu/></button>
     <div className="gauge" role="progressbar" aria-label="守卫进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((1-remaining)*100)} aria-valuetext={s.waveLabel+' · 还剩 '+s.enemiesRemaining+' 个敌人'}><Gauge progress={remaining}/></div>

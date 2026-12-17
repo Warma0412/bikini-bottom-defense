@@ -1,3 +1,5 @@
+import { bandage, fracture, rip, sweat, type Wear } from './wear'
+
 // Drawing-space origin is the middle of the actor's contact shadow.
 export type Pen = CanvasRenderingContext2D
 const ink='#44342d', paper='#fff9ed'
@@ -27,9 +29,10 @@ export function bun(g:Pen) {
   p('M-46 -9 C-43 -48 31 -53 45 -14 C54 8 -41 14 -46 -9Z',c,'#794522')
   for(const [x,y] of [[-19,-23],[-7,-30],[3,-20],[12,-27],[20,-13],[-18,-13],[-29,-17],[7,-9],[27,-18]])o(x,y,3.2,1.35,'#fff0b7','',0,x*.06)
 }
-export function extra(g:Pen,id:string,t:number,a:number){
+export function extra(g:Pen,id:string,t:number,a:number,hurt=0,wear:Wear=0){
   const {p,o,line}=paint(g)
-  const blink=(t+1)%4.3<.118
+  const blink=(t+1)%4.3<.118||hurt>.34
+  const tired=wear===2
   const dark='#261d26',silver='#a6b1b9',gold='#ffbc33'
   const sway=Math.sin(t*2.84)
   function pose(x:number,y:number,angle:number,draw:()=>void) {
@@ -50,13 +53,22 @@ export function extra(g:Pen,id:string,t:number,a:number){
         g.restore()
       }
       o(0,0,12,14,paper,dark,1.6)
-      o(2.6,.2,4.1,6.3,dark,'')
-      o(1.5,-2.7,1.5,1.9,'#fff','')
+      o(2.6,.2,tired?3:4.1,tired?4.6:6.3,dark,'')
+      o(1.5,tired?-1.6:-2.7,1.5,1.9,'#fff','')
+      if(wear) {
+        g.scale(side,1)
+        p('M-11 -9 Q0 -20 10 -7 L11 -3 Q-4 -3 -11 -9Z','#ce9568',dark,1.5)
+        line('M-8 12 Q1 19 9 12','#7c4d48',1.9)
+      }
     })
   }
   function smile(x:number,y:number,s:number){
     pose(x,y,0,()=>{
       g.scale(s,s)
+      if(wear||hurt>.3) {
+        line('M-15 5 Q1 -8 17 5',dark,2.6)
+        return
+      }
       p('M-16 -3 Q-5 3 15 -5 C13 14 -10 18 -16 -3Z','#6c2927',dark,1.6)
       o(-1,7,8,3.6,'#fc7f83','')
     })
@@ -66,6 +78,8 @@ export function extra(g:Pen,id:string,t:number,a:number){
   }
   g.save()
   g.lineJoin='round';g.lineCap='round'
+  g.scale(1+.05*hurt,1-.067*hurt)
+  g.rotate(-.084*hurt)
   if(id==='gary'||id==='gary_race'){
     const green='#77cdd4', pink='#fa9eb4'
     g.save()
@@ -83,8 +97,11 @@ export function extra(g:Pen,id:string,t:number,a:number){
       line('M-20 -14L2 -17L-11 9','#b03243',4.2)
       p('M-36 -37L-54 -62L-66 -55L-61 -42L-76 -45L-76 -33L-38 -25Z','#e14444','#74262c',1.6)
     }
+    if(wear) fracture(g,-24,-33,tired?1.11:.82,.46)
+    if(tired) bandage(g,15,15,1.12)
     g.restore()
     for(const side of [-1,1]) pose(41+side*8,-25,.09*side+Math.sin(t*2+side)*.065+a*.26,()=>{
+      g.scale(1,1-wear*.12)
       limb('M0 0 Q-1 -47 2 -83',green,6)
       g.translate(side*8,-88);g.scale(1,blink?.11:1)
       o(0,0,17,20,'#ece675')
@@ -96,7 +113,7 @@ export function extra(g:Pen,id:string,t:number,a:number){
       o(6,0,3.8,7,'#222','')
       o(5,-4,1.4,2,paper,'')
     })
-    line('M43 -20Q48 -12 60 -20','#2c5151',2)
+    line(wear?'M43 -16Q48 -24 60 -16':'M43 -20Q48 -12 60 -20','#2c5151',2)
     o(40,-19,3.8,1.7,'#ed8d99','')
   }else if(id==='larry'){
     const red='#ef5038',rim='#71281e'
@@ -110,14 +127,20 @@ export function extra(g:Pen,id:string,t:number,a:number){
       p('M-51 -107 Q-33 -122 -10 -113 L21 -114 Q59 -119 56 -91 L37 -48 L-33 -45 Q-37 -68 -51 -107Z',red,rim)
       p('M-47 -65 Q-7 -51 44 -64 L39 -33 Q25 -23 3 -34 Q-19 -22 -40 -35Z','#7ad1b3',ink,1.85)
       line('M-40 -57 Q-8 -46 41 -56 M-19 -28 L-12 -38 M5 -33L7 -43','#2c887c',2)
+      if(wear) rip(g,-18,-44,red,.99)
+      if(tired) bandage(g,-18,-94,.93)
       p('M-47 -100 C-28 -119 -4 -111 1 -98 Q9 -118 47 -104 Q62 -80 36 -78 Q16 -75 2 -83 Q-16 -71 -40 -81Z',red,rim,1.82)
       line('M0 -77V-64 M-15 -71Q-8 -68 -1 -71 M1 -71Q7 -68 14 -71',rim,1.6)
       line('M-21 -141 Q-14 -176 -43 -184 M-10 -142 Q-5 -183 17 -178',rim,2.4)
       p('M-26 -134 C-23 -162 21 -163 31 -145 L37 -127 Q42 -110 18 -102 Q-21 -100 -26 -134Z',red,rim,2)
       eyes(7,-141,11.6)
       line('M-17 -156 Q-7 -152 1 -151 M12 -151 Q22 -152 26 -157',dark,2.5)
-      p('M-12 -124 Q5 -118 30 -126 Q10 -97 -12 -124Z',paper,ink,1.59)
-      line('M-6 -119 Q10 -113 24 -121 M-3 -118L-3 -122 M9 -121V-114 M19 -123V-116','#865446',1)
+      if(wear||hurt>.3) line('M-11 -115 Q9 -125 27 -115',dark,2.5)
+      else {
+        p('M-12 -124 Q5 -118 30 -126 Q10 -97 -12 -124Z',paper,ink,1.59)
+        line('M-6 -119 Q10 -113 24 -121 M-3 -118L-3 -122 M9 -121V-114 M19 -123V-116','#865446',1)
+      }
+      if(tired) sweat(g,-24,-141,t,.88)
       p('M5 -130 Q14 -135 27 -129 Q19 -124 8 -126',red,rim,1.45)
     })
     for(const s of [-1,1]) pose(0,0,0,()=>{
@@ -138,12 +161,14 @@ export function extra(g:Pen,id:string,t:number,a:number){
       line('M0 0 C-8 12 13 22 3 36 S2 52 9 59','#98496c',7)
       line('M0 0 C-8 12 13 22 3 36 S2 52 9 59','#fd95bc',4)
     })
-    g.scale(1+.044*sway+a*.092,1-.048*sway)
+    g.scale(1+.044*sway+a*.092,1-.048*sway-.125*wear)
     p('M-48 4 C-57 -78 52 -69 47 5 Q39 12 32 7 Q25 15 15 9 Q3 15 -8 10 Q-19 13 -29 7 Q-40 11 -48 4Z','#ffadcd','#942853')
     o(-13,-34,14,8,'#d64287','');o(25,-23,9,6,'#d64287','')
     line('M-38 -21 Q-35 -32 -27 -35','#ffeaf7',3.6)
     for(const x of [-10,12])o(x,-10,2.3,blink?.55:3.9,'#862956','')
-    line('M-3 -7 Q2 -1 6 -7','#862956',1.7)
+    line(wear?'M-4 -3 Q2 -10 8 -3':'M-3 -7 Q2 -1 6 -7','#862956',2)
+    if(wear) bandage(g,-18,-31,.9,.32)
+    if(tired) sweat(g,32,-15,t,.85)
   }else if(['sandy','sandy_lasso','sandy_karate','sandy_lab'].includes(id)){
     const cowgirl=id==='sandy_lasso',karate=id==='sandy_karate',scientist=id==='sandy_lab'
     const coat=cowgirl?'#f2bc74':paper, fur='#b87a4c'
@@ -194,6 +219,7 @@ export function extra(g:Pen,id:string,t:number,a:number){
       })
     })
     p('M-24 -110 Q-28 -95 -31 -60 Q-1 -46 31 -60 L25 -110Z',coat)
+    if(wear) rip(g,-14,-76,fur,.8)
     line('M1 -99 Q-1 -88 1 -77 L0 -56','#74787c',1.72)
     p('M-2 -86L1 -95L5 -86Z',silver,ink,1)
     p('M9 -92H24V-75L10 -74Z','#ffcd3f','#885537',1.4)
@@ -222,12 +248,17 @@ export function extra(g:Pen,id:string,t:number,a:number){
       o(0,-146,52,52,'#d6f5ff29','#647582',2.5)
       p('M30 -180Q50 -162 45 -139 Q42 -164 30 -180Z','#ffffffcf','')
       o(44,-132,2.2,3.2,paper,'')
+      if(tired) fracture(g,-34,-138,.74,-.8)
       for(let i=0;i<5;i++)o(-29+Math.cos(i*1.257)*10,-181+Math.sin(i*1.257)*10,8.7,8.6,'#f686b5','#923957',1.6)
       o(-29,-181,6,6,'#ffde4e')
     }else{
       p('M-51 -170Q-36 -166 -27 -171Q-31 -193 -21 -202L25 -204L31 -174Q44 -170 51 -177Q52 -154 3 -156Q-42 -153 -51 -170Z','#ae724f')
       p('M-28 -180 Q-8 -174 29 -181 L31 -171 Q4 -164 -27 -171Z','#8d352b',ink,1.36)
       p('M0 -184L3 -178 L10 -177 L5 -172 L7 -165 L0 -169 L-7 -165 L-5 -172 L-10 -177 L-3 -178Z',gold,ink,1.12)
+      if(tired) {
+        bandage(g,-21,-127,.72)
+        sweat(g,-34,-144,t,.93)
+      }
     }
   }else{
     const puff=id==='puff',skin=puff?'#edc89d':'#acb2bd'
@@ -250,6 +281,7 @@ export function extra(g:Pen,id:string,t:number,a:number){
       p('M-42 -82 Q-48 -59 -49 -36 Q-22 -22 1 -26 Q36 -24 48 -38 L39 -88Z',dress)
       line('M-45 -42 Q-9 -23 44 -43',paper,4.2)
       line('M-25 -53 L-28 -41 M-14 -51 L-15 -39 M18 -53 L19 -40 M33 -57 L35 -46','#1a3276',1.33)
+      if(wear) rip(g,-24,-44,skin,1.08,.28)
       g.scale(1+.131*a,1+.046*a)
       o(0,-101,53,52,skin,ink,2.09)
       p('M-42 -102 C-24 -88 14 -109 44 -105 Q40 -62 3 -54 Q-34 -56 -42 -102Z','#ffe0af','')
@@ -270,6 +302,8 @@ export function extra(g:Pen,id:string,t:number,a:number){
         o(4+31*s,-96,7.5,3.5,'#f08b78','')
         for(let i=0;i<3;i++)o(3+(33+i*4)*s,-110+i%2*5,1.61,1.96,'#ae754d','')
       }
+      if(wear) sweat(g,-44,-119,t,.95)
+      if(tired) bandage(g,-25,-92,.85)
       p('M0 -66 L-25 -78 Q-35 -73 -26 -50 L0 -60 L24 -49 Q32 -60 27 -78Z','#3764ba','#253657',1.85)
       o(1,-64,8.1,7.4,'#e64b3f',ink,1.6)
     }else{
@@ -277,6 +311,7 @@ export function extra(g:Pen,id:string,t:number,a:number){
       line('M-32 -43 Q0 -36 35 -43','#feb4cf',3.2)
       p('M-8 -56V-82H5 Q21 -80 14 -68 Q12 -64 -1 -65V-56Z',paper,'#b93f79',1.37)
       o(4,-74,4,3.7,dress,'')
+      if(wear) rip(g,12,-44,skin,.94)
       for(const s of [-1,1])pose(0,0,0,()=>{
         g.scale(s,1)
         if(id==='pearl_cheer'){
@@ -310,8 +345,13 @@ export function extra(g:Pen,id:string,t:number,a:number){
         p('M-41 -8 C-59 -4 -46 11 -34 13 Q20 26 53 10 Q65 1 47 -7 Q29 -13 -41 -8Z','#c3c9d2',ink,1.73)
         eyes(10,-25,12.4,true)
         for(const x of [-19,39])o(x,-10,6.6,3.2,'#ef91a7','')
-        p('M-5 -5 Q15 -2 35 -8 Q12 18 -5 -5Z',paper,ink,1.61)
-        line('M1 -1 Q16 1 27 -3 M6 -4V1 M15 -3V3 M22 -4V1','#865b73',1.16)
+        if(wear || hurt>.3) line('M-3 3Q18 -7 33 4',dark,2.2)
+        else {
+          p('M-5 -5 Q15 -2 35 -8 Q12 18 -5 -5Z',paper,ink,1.61)
+          line('M1 -1 Q16 1 27 -3 M6 -4V1 M15 -3V3 M22 -4V1','#865b73',1.16)
+        }
+        if(wear) bandage(g,-31,-20,.81)
+        if(tired) sweat(g,40,-29,t,.93)
         p('M8 -5 Q11 -12 16 -8 Q22 -12 25 -7 Q17 -2 8 -5Z','#ed5285','#92364c',1.23)
       })
     }

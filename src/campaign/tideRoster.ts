@@ -11,10 +11,10 @@ export const RECRUITS:DefenderConfig[]=[
 ]
 
 export const RAIDERS:EnemyConfig[]=[
-  {id:'dennis',name:'丹尼斯',title:'大靴飞跃',family:'dennis',icon:'🥾',health:205,shield:0,speed:.44,damage:28,interval:.92,reward:25,movement:'straight',color:0x47734e,description:'抬腿跃过第一位伙伴。空手道珊迪能把他拦住，也可以在后面再放一位伙伴。'},
-  {id:'karen_mobile',name:'凯伦',title:'海之霸指令',family:'karen',icon:'🖥️',health:345,shield:65,speed:.23,damage:24,interval:1.2,reward:50,movement:'straight',color:0x5699ae,description:'痞老板的电脑妻子。每 5 秒为附近队友提速 50%，持续 3 秒。用章鱼哥的音符穿过前排。'},
-  {id:'jelly_swarm',name:'水母群',title:'水母果冻',family:'jelly-swarm',icon:'🪼',health:205,shield:0,speed:.28,damage:0,interval:1,reward:50,movement:'flying',color:0xf7a0be,description:'飞过地面伙伴，每 4 秒用果冻为附近来敌各恢复 45 点生命。鼓手派大星能震晕它们。'},
-  {id:'plankton_family',name:'痞老板家族',title:'亲戚总动员',family:'plankton-family',icon:'👥',health:255,shield:0,speed:.29,damage:28,interval:1,reward:50,movement:'straight',color:0x62af88,description:'队伍被打散后，两位亲戚会分头前进。雪球派大星可以一次打中好几位。'},
-  {id:'plankton',name:'痞老板',title:'地道偷袭',family:'plankton',icon:'🕳️',health:245,shield:0,speed:.37,damage:38,interval:1.1,reward:50,movement:'straight',color:0x5fb199,description:'躲在沙子里偷偷前进，到左起第四列钻出。竞速小蜗能提前把他黏出来。'},
+  {id:'dennis',name:'丹尼斯',title:'大靴飞跃',family:'dennis',icon:'🥾',health:205,shield:0,speed:.44,damage:28,interval:.92,reward:0,movement:'straight',color:0x47734e,description:'抬腿跃过第一位伙伴。空手道珊迪能把他拦住，也可以在后面再放一位伙伴。'},
+  {id:'karen_mobile',name:'凯伦',title:'海之霸指令',family:'karen',icon:'🖥️',health:345,shield:65,speed:.23,damage:24,interval:1.2,reward:25,movement:'straight',color:0x5699ae,description:'痞老板的电脑妻子。每 5 秒为附近队友提速 50%，持续 3 秒。用章鱼哥的音符穿过前排。'},
+  {id:'jelly_swarm',name:'水母群',title:'水母果冻',family:'jelly-swarm',icon:'🪼',health:205,shield:0,speed:0.34,damage:0,interval:1,reward:0,movement:'flying',color:0xf7a0be,description:'飞过地面伙伴，每 4 秒用果冻为附近来敌各恢复 45 点生命。鼓手派大星能震晕它们。'},
+  {id:'plankton_family',name:'痞老板家族',title:'亲戚总动员',family:'plankton-family',icon:'👥',health:255,shield:0,speed:.29,damage:28,interval:1,reward:25,movement:'straight',color:0x62af88,description:'队伍被打散后，两位亲戚会分头前进。雪球派大星可以一次打中好几位。'},
+  {id:'plankton',name:'痞老板',title:'地道偷袭',family:'plankton',icon:'🕳️',health:245,shield:0,speed:.37,damage:38,interval:1.1,reward:0,movement:'straight',color:0x5fb199,description:'躲在沙子里偷偷前进，到左起第四列钻出。竞速小蜗能提前把他黏出来。'},
   {id:'plankton_cousin',name:'痞老板的亲戚',title:'分头行动',family:'plankton-cousin',icon:'🦠',health:74,shield:0,speed:.47,damage:12,interval:.8,reward:0,movement:'straight',color:0x7faf6b,description:'混在痞老板的家族里，分散后跑得飞快。留意隔壁那一路！'}
 ]

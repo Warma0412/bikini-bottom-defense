@@ -1,0 +1,88 @@
+/* Layers are composited only while the tide is passing. */
+.sea-change{display:none;position:absolute;inset:0;overflow:hidden;z-index:35;pointer-events:none}
+.sea-change.sweep{display:block;animation:drain .72s both}
+.sea-change .swell{position:absolute;inset:-22% -3% auto;width:106%;height:152%;animation:reveal-shore .46s cubic-bezier(.33,.02,.39,.91) both}
+.sea-change .foam{position:absolute;top:100%;animation:bubbles-up .57s cubic-bezier(.18,.18,.66,.81) both}
+@keyframes drain{0%,55%{opacity:1}100%{opacity:0}}
+@keyframes reveal-shore{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(0,-96%,0)}}
+@keyframes bubbles-up{0%{transform:translate(0,26%) rotate(-9deg)}60%{transform:translate(25%,-61vh) rotate(6deg)}100%{transform:translate(-10%,-123vh) rotate(-12deg)}}
+.modal .primary-button:not(.break button),.modal .secondary-button,.modal .segmented button,.modal .spot button{
+  font:700 1.32em/1.16 var(--lettering);letter-spacing:.07em;color:#fbf1cf;min-height:2.3em;
+  box-shadow:none;text-shadow:none;background:#456a60;border:0;padding:.39em .94em;
+  clip-path:polygon(2% 7%,36% 4%,67% 5%,97% 1%,99% 8%,98.6% 15%,100% 19%,99.6% 54%,100% 86%,99% 95%,76% 96%,54% 95%,35% 98%,23% 95%,1.4% 98%,0 72%,.9% 52%,0 19%);border-radius:.18em
+}
+.modal .secondary-button,.modal .segmented button,.modal .spot button{background:#e7d4aa;color:#394a43}
+.modal .segmented button{font-size:1.01em}
+.modal .segmented button.active,.modal .spot-actions button:nth-child(2){background:#476963;color:#fff5d9}
+.modal .primary-button:not(.break button):hover,.modal .segmented button.active:hover{background:#9a442e}
+.modal .spot button{font-size:1.03em}
+.modal .spot-stage{border:1px solid #625649;background:linear-gradient(167deg,#87bdc6,#cbdbca 71%,#f3e3bb 71.5%,#dbbb88)}
+.modal .spot h3,.modal .spot h4,.modal .almanac-card h3,.modal .lesson b,.modal .setting-row>span{font-family:var(--lettering);font-weight:700}
+.modal .spot p{font-weight:450}
+.modal .spot h4,.modal .resident-role{color:#805335}
+.modal .almanac-card{border:1px solid #99795c;box-shadow:0 .13em #ab956f61;background:#fbf1d8;border-radius:.33em}
+.modal .almanac-card h3{font-size:1.28em}
+.modal .portrait-stage{background:linear-gradient(#91c4c4,#c8ded0 78%,#e6cda2 79%);border-radius:.24em}
+.modal .portrait-stage small{background:#4f625b;color:#fff8e5}
+.modal .setting-row>span,.modal .lesson b{font-size:1.24em}
+.modal .setting-row input[type=checkbox]:checked{background:#5e887c}
+.modal .debut-list article,.modal .new-partner,.modal .dispatch-tip{
+  border:none;background:none;border-radius:0;box-shadow:none
+}
+.debut-list:not(.solo) article+article{border-left:1px solid #aa805775}
+.modal .illustration{border-radius:45% 54% 46% 51%/50% 53% 44% 48%;background:radial-gradient(closest-side,#add4c8,#b8d8c6 68%,#d4e4ce 85%,transparent)}
+.modal .opponent .illustration{background:radial-gradient(closest-side,#f3ba92,#edc599 61%,transparent)}
+.modal .illustration:before,.modal .illustration:after{display:none}
+.modal .debut-list h3{font-size:1.56em}
+.modal .debut-list strong,.modal .new-partner strong{color:#42736c}
+.modal .debut-list .opponent strong{color:#99462e}
+.modal .brief-controls nav button{box-shadow:none;border:1px solid #76664f;background:#f6e5bf}
+.modal .result-stats{border-block:1px dashed #b19768;background:none;border-radius:0}
+.modal .result-stats strong{color:#477267}
+.modal.result .primary-button,.modal .lesson~.primary-button{align-self:center;width:70%}
+.draft .coastline,.app.is-battle .flat-canvas{filter:saturate(.86)}
+.draft .case{background:#e4d1a9;border-color:#665342;border-width:.16em;border-radius:.29em .82em .24em .57em;box-shadow:inset 0 .21em #f6e5bb,0 .21em #81664b,0 .44em .14em #614a3445}
+.draft .case:before,.draft .case:after{display:none}
+.case .pages{background:#90a89c;border:.1em solid #5d614c;box-shadow:inset 0 .18em .56em #374b4140;border-radius:.46em}
+.draft .case-head h2,.draft .reef-name h2{font-family:var(--lettering);color:#374741;-webkit-text-stroke:0;text-shadow:none}
+.draft .reef-name h2{color:#2e3b33;-webkit-text-stroke:.1em #faf0d4;text-shadow:0 .043em .09em #fcf1d9}
+.draft .reef-name small{font-family:"Microsoft YaHei",system-ui,sans-serif;font-weight:700;color:#384138}
+.draft .folio{color:#394139;border-color:#776247;box-shadow:inset 0 -.11em #dac395,0 .1em #564633;border-radius:.24em .19em .33em .19em}
+.draft .folio:before{filter:saturate(.67)}
+.draft .folio[aria-pressed=true]:before{filter:brightness(.72) saturate(.65)}
+.draft .folio span{background:#f4da93;color:#473323;border-color:#614636}
+.draft .presets button,.draft .capacity button,.draft .reef-name button,.lookout .pier-key{background:#fff2cc;color:#524332;border:1px solid #856a49;box-shadow:0 .11em #957247;border-radius:.35em;text-shadow:none}
+.draft .presets button:first-child,.draft .capacity button[aria-pressed=true]{background:#506f63;color:#fff3ce}
+.draft .field-guide{background:#f9eed0;color:#404538;box-shadow:none;border:1px solid #997b59;border-radius:.3em}
+.draft .field-guide strong{color:#953e28;font-family:var(--lettering);font-size:1.48em}
+.draft .field-guide span{font-weight:500}
+.draft .embark{filter:drop-shadow(.08em .14em .05em #63382144)}
+.draft .embark span{color:#f9eecb;font-size:1.83em;font-family:var(--lettering);text-shadow:.01em .03em #533528;-webkit-text-stroke:0;letter-spacing:.12em}
+.draft .embark:disabled{filter:saturate(.25) brightness(.96)}
+.app .start-call{font-family:var(--lettering);filter:none;transform:rotate(-4deg)}
+.app .start-call b{color:#fff3ce;font-size:min(8vw,14vh);text-shadow:.05em .055em .015em #57372e;-webkit-text-stroke:.082em #47372d;font-weight:700}
+.app .start-call span{font-size:min(3.1vw,5.4vh);color:#38443a;-webkit-text-stroke:.18em #fff3d5;text-shadow:0 .02em .1em #fff0ca}
+@media(max-width:610px){
+  .debut-list:not(.solo) article+article{border-left:0;border-top:1px solid #aa805775}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .modal:not(.break,.atlas)>header{height:3.42em;padding-bottom:.15em}
+ .modal.letter,.modal.result{padding-top:1.31em}
+ .modal.letter .modal-content,.modal.result .modal-content{padding-bottom:1.98em;gap:.35em}
+ .modal .brief-controls .primary-button{min-height:2.2em;font-size:1.17em}
+ .modal .new-partner{padding:.33em .65em}
+ .modal[aria-label=比奇堡图鉴] .modal-content{padding-bottom:1.72em}
+}
+@media(prefers-reduced-motion:reduce){.sea-change{display:none!important}}
+
+/* Episode intertitles are part of the skippable 2.2 second opening. */
+.app .opening{animation:none;background:none;overflow:hidden}
+.episode,.episode canvas{position:absolute;inset:0;width:100%;height:100%}
+.episode{display:grid;place-items:center;background:#467f7e;animation:parting-tide 1.19s both}
+.episode-type{display:flex;align-items:center;flex-direction:column;gap:.25em;font:700 min(3.55vw,6.4vh)/1.24 var(--lettering);color:#fff8dc;transform:rotate(-3deg);text-shadow:.058em .084em .06em #273f43ad;animation:ink-in .24s ease-out}
+.episode-type b{font:700 2.85em/1.3 var(--lettering);color:#ffe192;text-shadow:.04em .07em #304344;-webkit-text-stroke:.07em #304344;paint-order:stroke fill}
+.episode-type span{letter-spacing:.115em}
+.episode-type span:last-child{font-size:.78em}
+@keyframes parting-tide{0%{clip-path:circle(6% at 50% 50%)}17%,82%{clip-path:circle(74% at 50% 50%)}100%{clip-path:circle(0 at 50% 50%)}}
+@keyframes ink-in{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){.episode,.episode-type{animation:none}}

@@ -1,7 +1,7 @@
-import { raiderAction,tideAttack } from './tideSkills'
+import { controlTime,pushScale,raiderAction,tideAttack } from './tideSkills'
 import { Board } from '../flat/board'
-import { BREAKFAST, TIDELINE, MARKET, cardCost, patrol } from '../flat/shore'
-import { BOARD_LEFT, ENEMY_SPAWN_X, ENEMY_EXIT_X, CELL_X, COLS, RESIDENT_SLOTS, DEFENDERS, DEFENDER_MAP, ENEMY_MAP, LEVELS, buildWave, cellWorld, chooseLoadout, isValidLoadout, defaultSave, loadSave, writeSave } from './data'
+import { adviceFor, MARKET, cardCost, patrol } from '../flat/shore'
+import { BOARD_LEFT, ENEMY_SPAWN_X, ENEMY_EXIT_X, CELL_X, COLS, RESIDENT_SLOTS, DEFENDERS, DEFENDER_MAP, ENEMY_MAP, LEVELS, buildWave, cellWorld, chooseLoadout, isValidLoadout, defaultSave, loadSave, rosterFor, writeSave } from './data'
 import { Point } from './point'
 import { ATTACK_DURATION, shotOrigin } from './attack'
 import { CombatEffects } from './effects'
@@ -18,10 +18,9 @@ export class BeachGame {
   private audio = new GameAudio()
   private waiting = false
   private intro=0
-  private refilling = false
   private mouseX = 0
   private mouseY = 0
-  private get slots(){return this.level.id<0 ? this.capacity : RESIDENT_SLOTS}
+  private get slots(){return Math.min(this.save.unlockedDefenders.length,this.level.id<0 ? this.capacity : RESIDENT_SLOTS)}
   private capacity=10
   private pointerInside = false
   private hoverCell: { row: number; col: number } | null = null
@@ -35,7 +34,8 @@ export class BeachGame {
   private phase: GameSnapshot['phase'] = 'campaign'
   private mode: GameMode = 'adventure'
   private level = LEVELS[0]
-  private save = loadSave()
+  private saveKey = this.readSlot()
+  private save = loadSave(this.saveKey)
   private storageAvailable = true
   private resources = 200
   private homeHealth = 1
@@ -135,7 +135,7 @@ export class BeachGame {
       levelId:this.level.id,incoming:this.wave[this.spawnIndex],rows:this.level.activeRows, defenders:this.defenders,enemies:this.enemies,elapsed:this.elapsed,
       projectiles:this.projectiles,resources:this.resourcesOnBoard,rides:this.rescues,fallen:this.knockedOut,
       hover:this.hudOccluded?null:this.hoverCell, moving:this.movingResidentId, choice:this.selection,
-      remove:this.retiring,movingMode:this.migrating,effects:this.effects,idle:this.waiting?this.visualTime:0
+      tutorialColumn:this.tutorial()?.column, remove:this.retiring,movingMode:this.migrating,effects:this.effects,idle:this.waiting?this.visualTime:0
     })
     this.notifyClock += dt
     if (this.phase === 'playing' && !this.hudOccluded && !this.waiting && this.notifyClock > 0.12) { this.notifyClock = 0; this.notify() }
@@ -233,13 +233,12 @@ export class BeachGame {
   }
 
   private update(dt: number) {
-    if(this.level.id===TIDELINE.id && this.elapsed<12 && this.elapsed+dt>=12) this.setToast('第二路有肮脏泡泡，换上章鱼哥！')
     const secondWaveAt = this.level.duration * .36
     if (this.elapsed < secondWaveAt && this.elapsed + dt >= secondWaveAt) this.setToast('第二波到啦！')
     const finalWaveAt = this.level.duration * .73
     if (this.elapsed < finalWaveAt && this.elapsed + dt >= finalWaveAt && this.spawnIndex < this.wave.length) {
       this.audio.play('alert')
-      this.setToast(this.level.id===TIDELINE.id?'最后一波！痞老板的飞碟从第四路来啦':'最后一波来啦！')
+      this.setToast('最后一波来啦！')
     }
     this.elapsed += dt
     this.toastClock = Math.max(0, this.toastClock - dt)
@@ -312,6 +311,7 @@ export class BeachGame {
       if (c.ability === 'produce' || c.id === 'grill') {
         d.produceClock -= dt
         if (d.produceClock <= 0) {
+          if (this.level.id===1 && d.age<6 && !this.save.completedLevels.includes(1)) this.setToast('蟹堡出炉啦，点一下收取！')
           d.produceClock = c.id === 'grill' ? 13 : c.interval
           d.attackPulse = ATTACK_DURATION
           this.spawnResource(d.position.clone().add(new Point(c.id === 'krabs' ? .66 : .48, 1.4, .23)))
@@ -343,7 +343,7 @@ export class BeachGame {
         if (c.ability === 'lightning') return Math.abs(e.row - d.row) <= 1 && distance < 6
         if (c.ability === 'laser') return Math.abs(e.row - d.row) <= 1 && distance < 8
         if (c.ability === 'trap') return e.row === d.row && distance < 1.65 && ENEMY_MAP[e.kind].movement !== 'flying'
-        if (c.ability === 'melee' || c.ability === 'slow') return e.row === d.row && distance < 1.2 && ENEMY_MAP[e.kind].movement !== 'flying'
+        if (c.ability === 'melee' || c.ability === 'slow') return e.row === d.row && distance < (c.ability === 'slow' ? CELL_X * 1.6 : 1.2) && ENEMY_MAP[e.kind].movement !== 'flying'
         return e.row === d.row
       }).sort((a, b) => a.position.x - b.position.x)
       if (!targets.length) continue
@@ -352,7 +352,12 @@ export class BeachGame {
       if (!direct) { this.spawnProjectile(d); continue }
       if (c.ability === 'lightning') this.audio.play('zap')
       else if (c.ability === 'melee') this.audio.play('hit')
-      const chosen = targets.slice(0, c.ability === 'lightning' ? 4 : c.ability === 'laser' ? 3 : c.ability === 'trap' ? 8 : 1)
+      const net = c.id === 'spongebob_jelly'
+      if (net) {
+        const flying = (e: EnemyUnit) => Number(ENEMY_MAP[e.kind].movement === 'flying')
+        targets.sort((a,b) => flying(b) - flying(a))
+      }
+      const chosen = targets.slice(0, net ? 2 : c.ability === 'lightning' ? 4 : c.ability === 'laser' ? 3 : c.ability === 'trap' ? 8 : 1)
       let origin = shotOrigin(d)
       for (const enemy of chosen) {
         if (c.ability === 'laser' || c.ability === 'lightning') {
@@ -366,12 +371,14 @@ export class BeachGame {
         if (c.family === 'sponge-karate') {
           this.effects.stamp(atHead(enemy.position), 'impact')
         }
-        if (c.ability === 'slow' || c.ability === 'lightning') enemy.slowUntil = this.elapsed + 1.5
+        if (net && ENEMY_MAP[enemy.kind].movement === 'flying') {
+          enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsed + controlTime(enemy,1.2))
+        } else if (c.ability === 'slow' || (c.ability === 'lightning' && !net)) enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsed + controlTime(enemy,1.5))
         if(c.id==='spongebob_karate'){
           d.combo=((d.combo??0)+1)%3
-          if(d.combo===0)enemy.stunUntil=Math.max(enemy.stunUntil,this.elapsed+.58)
+          if(d.combo===0)enemy.stunUntil=Math.max(enemy.stunUntil,this.elapsed+controlTime(enemy,.58))
         }
-        if(c.id==='larry')enemy.position.x+=.13
+        if(c.id==='larry')enemy.position.x+=.13*pushScale(enemy)
         this.damageEnemy(enemy, c.damage)
       }
     }
@@ -380,7 +387,6 @@ export class BeachGame {
   private updateEnemies(dt: number) {
     for (const e of [...this.enemies]) {
       const c = ENEMY_MAP[e.kind]
-      e.attackClock -= dt
       e.attackPulse = Math.max(0, e.attackPulse - dt)
       e.hurt = Math.max(0, e.hurt - dt)
       const flying = c.movement === 'flying'
@@ -389,7 +395,9 @@ export class BeachGame {
         e.frozenUntil = 0
       }
       const stopped = frozen || e.stunUntil > this.elapsed
-      if (stopped || raiderAction(e,this.elapsed,dt,this.enemies,this.defenders,this.effects,this.audio)) continue
+      if (stopped) continue
+      e.attackClock -= dt
+      if (raiderAction(e,this.elapsed,dt,this.enemies,this.defenders,this.effects,this.audio)) continue
       if (c.movement === 'laneShift' && !e.shifted && e.position.x < 1.9 && this.level.activeRows.length > 1) {
         const rows = this.level.activeRows, index = rows.indexOf(e.row)
         e.row = rows[index + (index === rows.length - 1 ? -1 : 1)]
@@ -406,7 +414,7 @@ export class BeachGame {
           defender.health -= c.damage
           defender.hurt = 0.18
           if (c.movement === 'ranged') this.effects.beam(atHead(e.position), atHead(defender.position), 0xe0d879, true)
-          if (defender.kind === 'patrick' && (e.id + Math.floor(this.elapsed)) % 3 === 0) e.stunUntil = this.elapsed + 0.7
+          if (defender.kind === 'patrick' && (e.id + Math.floor(this.elapsed)) % 3 === 0) e.stunUntil = this.elapsed + controlTime(e,0.7)
           if(defender.kind==='sandy_karate' && c.movement!=='ranged'){
             defender.attackPulse=ATTACK_DURATION
             this.effects.stamp(atHead(e.position),'impact')
@@ -458,17 +466,17 @@ export class BeachGame {
 
   private freezeEnemy(enemy: EnemyUnit) {
     this.audio.play('ice')
-    enemy.frozenUntil = this.elapsed + 1.2
+    enemy.frozenUntil = Math.max(enemy.frozenUntil, this.elapsed + controlTime(enemy,1.2))
   }
 
   private spawnProjectile(d: DefenderUnit) {
     const c = DEFENDER_MAP[d.kind]
-    if(!this.refilling)this.audio.play('shoot')
+    this.audio.play('shoot')
     const icy = c.ability === 'freeze'
     const origin = shotOrigin(d)
     this.projectiles.push({
       id: this.nextId++, source: c.id, row: d.row, damage: c.damage, speed: c.ability === 'sonic' ? 5.2 : c.ability === 'projectile' ? 4.6 : 4.1,
-      hitsLeft: c.ability === 'pierce' ? 2 : c.ability === 'sonic' ? 5 : c.ability === 'knockback' ? 3 : 1,
+      hitsLeft: d.kind === 'squidward_conductor' ? Infinity : c.ability === 'pierce' ? 2 : c.ability === 'sonic' ? 5 : c.ability === 'knockback' ? 3 : 1,
       radius: c.ability === 'splash' || icy ? 1.65 : 0.3, hitIds: new Set(), origin, position:origin.clone(), angle:0,
     })
   }
@@ -482,13 +490,24 @@ export class BeachGame {
       for (const enemy of hits) {
         if (p.hitsLeft <= 0) break
         const impact = enemy.position.clone()
+        if (p.source === 'squidward_conductor' && !p.hitIds.size) {
+          for (const ally of this.defenders) {
+            if (ally.row !== p.row || ally.kind === p.source || ally.attackClock <= 0) continue
+            ally.attackClock = Math.max(0, ally.attackClock - .6)
+            this.effects.ring(ally.position.clone().setY(.05), c.accent, .45)
+          }
+        }
         p.hitIds.add(enemy.id)
-        if (c.ability === 'pierce') enemy.slowUntil = this.elapsed + 1.2
-        if(p.source==='sandy_lasso')enemy.stunUntil=Math.max(enemy.stunUntil,this.elapsed+.6)
-        if (c.ability === 'knockback') { enemy.position.x = Math.min(ENEMY_SPAWN_X + 0.3, enemy.position.x + 0.65); enemy.charged = true }
+        if (c.ability === 'pierce') enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsed + controlTime(enemy,1.2))
+        if(p.source==='sandy_lasso')enemy.stunUntil=Math.max(enemy.stunUntil,this.elapsed+controlTime(enemy,.6))
+        if (c.ability === 'knockback') {
+          const push = (p.source === 'puff' ? .8 : .5) * CELL_X * pushScale(enemy)
+          enemy.position.x = Math.min(ENEMY_SPAWN_X + .3, enemy.position.x + push)
+          if (ENEMY_MAP[enemy.kind].movement === 'charge') enemy.charged = true
+        }
         this.damageEnemy(enemy, p.damage)
         if (c.ability === 'freeze') {
-          const nearby = this.enemies.filter(e => e.position.distanceTo(impact) < p.radius)
+          const nearby = this.enemies.filter(e => !e.buried && e.position.distanceTo(impact) < p.radius)
           for (const e of nearby) {
             if (e !== enemy) this.damageEnemy(e, p.damage * 0.5)
             if (e.health > 0) this.freezeEnemy(e)
@@ -496,7 +515,7 @@ export class BeachGame {
           this.effects.ring(impact.setY(0.05), c.accent, p.radius)
           this.effects.ring(impact, 0xf3fdff, p.radius * 0.68)
         } else if (c.ability === 'splash') {
-          const nearby = this.enemies.filter(e => e !== enemy && e.position.distanceTo(impact) < p.radius)
+          const nearby = this.enemies.filter(e => !e.buried && e !== enemy && e.position.distanceTo(impact) < p.radius)
           nearby.forEach(e => this.damageEnemy(e, p.damage * 0.55))
           this.effects.ring(impact.setY(0.05), 0xf6a455, p.radius)
         } else this.effects.ring(atHead(impact), c.accent, 0.3)
@@ -563,7 +582,6 @@ export class BeachGame {
     this.cooldowns[c.id] = c.cooldown
     this.stats.placed++
     this.effects.ring(position.clone().setY(0.05), 0xf2df86, 0.6)
-    if(this.refilling){this.selection='';return}
     this.audio.play('place')
     this.clearSelection()
   }
@@ -608,29 +626,63 @@ export class BeachGame {
   private removeResource(r: ResourceUnit) {
     this.resourcesOnBoard = this.resourcesOnBoard.filter(item => item !== r)
   }
-  private persist() { this.storageAvailable = writeSave(this.save) }
+  private readSlot() {
+    try {
+      if (localStorage.getItem('bikini-active-story') === '2') return 'bikini-defense-save-2'
+    } catch { /* keep the primary slot in memory */ }
+    return 'bikini-defense-save'
+  }
+  get storySlot() { return this.saveKey.endsWith('-2') ? 2 : 1 }
+  switchStory() {
+    if (this.phase !== 'campaign') return
+    const next = this.storySlot === 1 ? 2 : 1
+    try {
+      localStorage.setItem('bikini-active-story', String(next))
+    } catch {
+      this.storageAvailable = false
+      this.notify()
+      return
+    }
+    this.saveKey = this.readSlot()
+    this.save = loadSave(this.saveKey)
+    this.previousLoadouts = { adventure: [], challenge: [] }
+    this.returnToCampaign()
+  }
+  private persist() { this.storageAvailable = writeSave(this.save, this.saveKey) }
   private setToast(message: string) { this.toast = message; this.toastClock = 2; this.notify() }
-  private notify() { if(this.refilling)return; this.repaint = true; this.soundtrack(); this.listener(this.getSnapshot()) }
+  private notify() { this.repaint = true; this.soundtrack(); this.listener(this.getSnapshot()) }
   private finish(victory: boolean) {
     this.phase = victory ? 'victory' : 'defeat'
     this.clearSelection()
     this.audio.play(victory ? 'win' : 'lose')
     if (victory && this.mode === 'adventure') {
-      if (!this.save.completedLevels.includes(this.level.id)) this.save.completedLevels.push(this.level.id)
-      for (const id of [this.level.rewardDefender, this.level.bonusDefender]) {
-        if (!id || this.save.unlockedDefenders.includes(id)) continue
-        this.save.unlockedDefenders.push(id)
-        if (!this.unlockId) this.unlockId = id
+      if (!this.save.completedLevels.includes(this.level.id)) {
+        this.save.completedLevels.push(this.level.id)
+        this.save.completedLevels.sort((a,b)=>a-b)
+        this.save.unlockedDefenders = rosterFor(this.save.completedLevels)
+        this.unlockId = this.level.rewardDefender
       }
-      this.save.highestUnlockedLevel = Math.max(this.save.highestUnlockedLevel, Math.min(15, this.level.id + 1))
+      this.save.highestUnlockedLevel = Math.max(this.save.highestUnlockedLevel, Math.min(LEVELS.length, this.level.id + 1))
       this.persist()
     }
     this.notify()
   }
 
+  private tutorial(): GameSnapshot['tutorial'] {
+    if (this.level.id !== 1 || this.save.completedLevels.includes(1) || this.phase !== 'playing' ||
+      this.waiting || this.retiring || this.migrating || this.stats.placed >= 2) return
+    const placed = this.defenders[0]
+    const kind = this.selection || (placed?.kind === 'spongebob' ? 'krabs' : 'spongebob')
+    if (!this.loadout.includes(kind) || this.resources < DEFENDER_MAP[kind].cost || this.cooldowns[kind] > 0 || placed?.kind===kind) return
+    let column = kind === 'krabs' ? 0 : 1
+    if (placed?.col === column) column++
+    const {x,y} = this.board.project({...cellWorld(2,column), y:1.18})
+    return { kind, column, x, y }
+  }
+
   getSnapshot(): GameSnapshot {
     const progress = this.phase === 'victory' ? 1 : Math.min(.99, this.elapsed / this.level.duration)
-    return { phase: this.phase, slots:this.slots, intro:this.intro, waiting:this.waiting, mode: this.mode, levelId: this.level.id, resources: this.resources, homeHealth: Math.max(0, this.homeHealth), elapsed: this.elapsed, waveLabel: progress < 0.36 ? '第一潮' : progress < 0.73 ? '第二潮' : '最终潮', progress, selectedDefenderId: this.selection, ...this.getSave(), cooldowns: { ...this.cooldowns }, speed: this.speed, retiring:this.retiring, migrating: this.migrating, movingResidentId: this.movingResidentId, loadout: [...this.loadout], eligibleResidents: this.getEligibleResidents(), incoming: this.wave[this.spawnIndex] && { ...this.wave[this.spawnIndex] }, enemiesRemaining: this.wave.length - this.spawnIndex + this.enemies.length, storageAvailable: this.storageAvailable, toast: this.toast, unlockId: this.unlockId, stats: { ...this.stats } }
+    return { phase: this.phase, tutorial:this.tutorial(), slots:this.slots, intro:this.intro, waiting:this.waiting, mode: this.mode, levelId: this.level.id, resources: this.resources, homeHealth: Math.max(0, this.homeHealth), elapsed: this.elapsed, waveLabel: progress < 0.36 ? '第一潮' : progress < 0.73 ? '第二潮' : '最终潮', progress, selectedDefenderId: this.selection, ...this.getSave(), cooldowns: { ...this.cooldowns }, speed: this.speed, retiring:this.retiring, migrating: this.migrating, movingResidentId: this.movingResidentId, loadout: [...this.loadout], eligibleResidents: this.getEligibleResidents(), incoming: this.wave[this.spawnIndex] && { ...this.wave[this.spawnIndex] }, enemiesRemaining: this.wave.length - this.spawnIndex + this.enemies.length, storageAvailable: this.storageAvailable, toast: this.toast, unlockId: this.unlockId, stats: { ...this.stats } }
   }
 
   startLevel(id: number) {
@@ -646,66 +698,15 @@ export class BeachGame {
     this.notify()
   }
 
-  // A playable mid-wave handoff. Each actor uses the normal combat state,
-  // so any occupied tile can immediately be cleared and replanted.
-  startShore(ready=true) {
-    const level=ready?TIDELINE:MARKET
-    this.capacity=6
-    this.refilling=ready
-    this.begin(level,'challenge',BREAKFAST)
-    if(!ready)return
-    this.resources=8000
-    for(let row=0;row<5;row++){
-      const lineup=['grill','grill',row===2||row===3?'squidward':'spongebob',row===0||row===4?'squidward':'spongebob','patrick']
-      lineup.forEach((kind,col)=>{
-        this.selection=kind
-        this.cooldowns[kind]=0
-        this.placeSelected(row,col)
-        const d=this.defenders[this.defenders.length-1]
-        d.age=3
-        d.attackClock=.13+((row*3+col*7)%8)*.143
-        d.produceClock=4+(d.id*7%12)
-        d.attackPulse=row===2&&kind==='squidward'?.25:0
-        d.spawn=1
-        if(row===1&&col===2)d.attackPulse=.27
-      })
-    }
-    for (const [row,px] of [[1,1540],[2,1614],[4,1460]]) {
-      this.spawnEnemy('anchovy',row)
-      const e=this.enemies.at(-1)!
-      e.position.x=BOARD_LEFT+(px-248)*CELL_X/170
-      if(row===2){e.stunUntil=.38;e.hurt=.07}
-    }
-    // Keep the two bubbles and the notes in flight when control passes to the player.
-    for(const [row,col,px] of [[1,3,1433],[1,2,914],[4,3,1403]]){
-      const shooter=this.defenders.find(d=>d.row===row&&d.col===col)!
-      this.spawnProjectile(shooter)
-      this.projectiles.at(-1)!.position.x=BOARD_LEFT+(px-248)*CELL_X/170
-      shooter.attackClock=DEFENDER_MAP[shooter.kind].interval * (px<1000?.83:.39)
-    }
-    const b=cellWorld(1,1)
-    this.spawnResource(new Point(b.x+.3,.38,b.z))
-    this.resourcesOnBoard[0].age=1.6
-    this.resources=level.initialResources
-    this.cooldowns={}
-    this.stats.placed=0
-    this.toast=''
-    this.toastClock=0
-    this.effects.reset()
-    this.waiting=true
-    this.intro=2.2
-    this.refilling=false
-    this.notify()
-  }
   startFree(level:LevelConfig=MARKET,slots=6){
     const current=this.phase==='loadout'?this.loadout:[]
     this.capacity=Math.max(6,Math.min(10,slots))
     this.prepare(level,'challenge',true)
-    this.loadout=current.slice(0,this.slots)
+    this.loadout=current.filter(id=>this.save.unlockedDefenders.includes(id)).slice(0,this.slots)
     this.notify()
   }
   setSlots(n:number){
-    if(this.phase!=='loadout'||this.level.id>=-1||![6,8,10].includes(n))return
+    if(this.phase!=='loadout'||this.level.id>=0||![6,8,10].includes(n))return
     this.capacity=n
     this.loadout=this.loadout.slice(0,n)
     this.notify()
@@ -714,7 +715,7 @@ export class BeachGame {
     if(this.phase==='loadout'){this.loadout=[];this.notify()}
   }
   private getEligibleResidents() {
-    return this.mode === 'challenge' ? DEFENDERS.map(d => d.id) : [...this.save.unlockedDefenders]
+    return [...this.save.unlockedDefenders]
   }
   private prepare(level: LevelConfig, mode: GameMode, force = false) {
     this.clearEntities()
@@ -727,6 +728,7 @@ export class BeachGame {
     }
     if(!force && mode==='adventure' && !this.previousLoadouts[mode]?.length)this.loadout=[]
     this.phase = 'loadout'
+    this.stats = { defeated: 0, collected: 0, placed: 0 }
     this.resources = level.initialResources
     this.homeHealth = 1
     this.elapsed = 0
@@ -751,12 +753,12 @@ export class BeachGame {
   changeLoadout() {
     if(this.level.id<0) {
       const squad=this.loadout
-      this.prepare(this.level.id===TIDELINE.id?MARKET:this.level, 'challenge', true)
+      this.prepare(this.level, 'challenge', true)
       this.useSquad(squad)
     } else this.prepare(this.level, this.mode, true)
   }
   private begin(level: LevelConfig, mode: GameMode, loadout: string[]) {
-    const eligible = mode === 'challenge' ? DEFENDERS.map(d => d.id) : this.save.unlockedDefenders
+    const eligible = this.getEligibleResidents()
     if (!isValidLoadout(loadout, eligible,level.id<0?this.capacity:RESIDENT_SLOTS)) return
     this.clearEntities()
     this.mode = mode
@@ -777,7 +779,6 @@ export class BeachGame {
     this.pointerInside = false
     this.hudOccluded = false
     this.rescues = level.activeRows.map(makeRescue)
-    if(this.refilling)return
     this.waiting=true
     this.intro=2.2
     this.audio.play('place')
@@ -788,8 +789,11 @@ export class BeachGame {
   returnToCampaign() {
     this.clearEntities()
     this.phase = 'campaign'
+    this.hudOccluded = false
+    this.unlockId = ''
     this.mode = 'adventure'
     this.level = LEVELS[this.save.highestUnlockedLevel - 1]
+    this.loadout = []
     this.resize()
     this.wave = buildWave(this.level)
     this.spawnIndex = 0
@@ -798,7 +802,6 @@ export class BeachGame {
     this.notify()
   }
   restart() {
-    if(this.level.id===TIDELINE.id){this.startShore();return}
     if (this.phase !== 'campaign' && this.phase !== 'loadout') this.begin(this.level, this.mode, this.loadout)
   }
   togglePause() {
@@ -866,7 +869,7 @@ export class BeachGame {
   }
   getSave() { return { ...this.save, completedLevels: [...this.save.completedLevels], unlockedDefenders: [...this.save.unlockedDefenders], seenEnemies: [...this.save.seenEnemies] } }
   getLevel() { return this.level }
-  resetProgress() { this.save = defaultSave(); this.persist(); this.returnToCampaign() }
+  resetProgress() { this.save = defaultSave(); this.previousLoadouts = {adventure:[],challenge:[]}; this.persist(); this.returnToCampaign() }
   private clearEntities() {
     this.board.clear()
     this.waiting=false
@@ -886,11 +889,11 @@ export class BeachGame {
     }
     const round = (x: number) => +x.toFixed(2)
     return {
-      mode: s.phase, campaignLevel: s.highestUnlockedLevel, done: s.completedLevels, unlocked: s.unlockedDefenders,
+      mode: s.phase, storySlot: this.storySlot, campaignLevel: s.highestUnlockedLevel, done: s.completedLevels, unlocked: s.unlockedDefenders,
       ...(active ? {
         game: s.mode, art:'hand-drawn',waiting:this.waiting, level: this.level.name,intro:round(this.intro), elapsed: round(s.elapsed), speed: s.speed, wave: s.waveLabel,
         resources: s.resources, hp: s.homeHealth, kills: s.stats.defeated, remaining: s.enemiesRemaining,
-        tip: this.level.tip, slots:this.slots, lifebuoys: this.rescues.map(r => [r.row, r.visible ? r.moving ? 'rolling' : 'ready' : 'spent']),
+        tip: adviceFor(this.level,s.unlockedDefenders), tutorial:s.tutorial, slots:this.slots, lifebuoys: this.rescues.map(r => [r.row, r.visible ? r.moving ? 'rolling' : 'ready' : 'spent']),
         selected: s.selectedDefenderId, retiring: this.retiring, migrating: s.migrating, moving: s.movingResidentId,
         cards: this.loadout.map(id => ({ id, cost: cardCost(this.level.id,id), wait: round(this.cooldowns[id] || 0) })),
         axes: '0-based [row,col] down, right from top left. Screen pixels [x,y]. Enemy and shot x in columns.',

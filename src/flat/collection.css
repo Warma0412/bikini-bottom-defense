@@ -1,0 +1,72 @@
+/* Invitations stay closed until the corresponding adventure victory. */
+.gallery-tabs .found-count{font:700 1.12em/1.2 var(--lettering);margin-left:.5em;color:#5e4937;white-space:nowrap}
+.modal .almanac-card.locked{justify-content:center;align-items:center;gap:.26em;background:#e8dfbd70;border:1px dashed #a98f69;color:#5c503e;box-shadow:none;padding:.9em .28em 1.1em}
+.almanac-card.locked h3{color:#69523e}
+.almanac-card.locked span{font-size:.9em;font-weight:600}
+.almanac-card.locked small{font:700 1.16em/1.32 var(--lettering);color:#826946}
+.sealed-scene{position:relative;width:95%;height:7.2em;display:grid;place-items:center;isolation:isolate}
+.sealed-scene:before{content:'';position:absolute;inset:1% 4%;background:radial-gradient(ellipse,#c4cbb4 0%,#c4cbb470 51%,transparent 71%);z-index:-1}
+.invitation{width:100%;height:100%;max-height:100%;overflow:visible}
+.sealed-scene .invitation{width:auto;height:7.2em;max-width:88%}
+.lesson .invitation{width:4.6em;height:4.2em;flex-shrink:0}
+.case .pending-friend{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;gap:.16em;background:#e2e8cd65;outline:1px dashed #586a5e;outline-offset:-.18em;border-radius:.42em;color:#37493e}
+.pending-friend .invitation{height:57%;width:84%}
+.pending-friend b,.pending-friend small{font:700 1.24em/1.22 var(--lettering)}
+.case .pages.first-picks,.case .pages.early-picks{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:1.13em;padding:1.66em 3.4em}
+.case .pages.early-picks{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:1.45em}
+.case .pages.first-pair{grid-template-rows:1fr;align-items:center}
+.first-pair>*{height:81%}
+.draft .first-picks .folio,.draft .early-picks .folio{font-size:1.45em}
+.first-picks .pending-friend,.early-picks .pending-friend{font-size:1.32em}
+.first-pair .pending-friend .invitation{height:45%}
+.first-pair .pending-friend b{font-size:1.64em}
+.first-pair .pending-friend small{font-size:1.12em}
+.draft .first-pair .folio{font-size:1.7em}
+.draft .first-pair .folio b{font:700 1.32em/1.24 var(--lettering)}
+@media(max-aspect-ratio:11/10){
+  .case .pages.first-picks,.case .pages.early-picks{padding:2em}
+  .case .pages.first-pair{grid-template-rows:1fr;gap:1.6em;padding:1.8em}
+  .first-pair>*{height:min(88%,31em)}
+  .draft .first-picks .folio,.draft .early-picks .folio{font-size:1.27em}
+  .draft .first-pair .folio{font-size:2em}
+  .pending-friend b,.pending-friend small{font-size:1.7em}
+  .first-pair .pending-friend b{font-size:2.1em}
+  .first-pair .pending-friend small{font-size:1.6em}
+}
+@media(max-width:600px){
+  .modal .gallery-tabs{flex-wrap:wrap;row-gap:.3em}
+  .gallery-tabs .found-count{font-size:1.04em}
+  .modal .gallery-tabs button{padding-inline:.46em;letter-spacing:0}
+  .almanac-card.locked span{font-size:.81em}
+}
+.new-partner .invitation{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .new-partner .invitation{display:block;position:absolute;inset:0;animation:deliver-letter .68s ease-in both}
+  .new-partner .spot-art{animation:welcome-partner .36s .53s ease-out both}
+}
+@keyframes deliver-letter{
+  0%,48%{transform:rotate(-8deg) scale(.92)}
+  68%{opacity:1;transform:rotate(4deg) scale(1.01)}
+  100%{opacity:0;transform:translateY(76%) scale(.67) rotate(10deg)}
+}
+@keyframes welcome-partner{
+  0%{transform:translateY(40%);opacity:0}
+  70%{transform:translateY(-4%);opacity:1}
+  100%{transform:none}
+}
+@media(max-aspect-ratio:3/4){
+  .case .pages.first-pair{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,2.2fr) minmax(0,1fr);padding:2.3em 2.55em}
+  .case .pages.first-pair>*{height:100%}
+  .first-pair .pending-friend{grid-column:1/-1;display:grid;grid-template-rows:1fr 1fr;grid-template-columns:42% 1fr;column-gap:8%;padding:0 5%;text-align:left}
+  .first-pair .pending-friend .invitation{grid-row:1/3;width:100%;height:92%}
+  .first-pair .pending-friend b{align-self:end;font-size:2.5em}
+  .first-pair .pending-friend small{align-self:start;font-size:1.9em}
+  .modal.wide:has(.almanac-grid){padding-top:4.9vh}
+  .modal.wide:has(.almanac-grid) .modal-content{padding-bottom:5.4vh}
+}
+
+/* Keep even the last help action over paper, including on short screens. */
+.modal:has(.lesson) .modal-content{gap:.58em;margin-bottom:min(2.32em,5.4vh);padding-bottom:.32em}
+.modal .lesson :is(canvas,.invitation,.ink-paddle){width:4.1em;height:3.94em;flex:none}
+.lesson .ink-paddle{transform:rotate(-8deg)}
+.modal:has(.lesson) .controls{margin-top:.15em}

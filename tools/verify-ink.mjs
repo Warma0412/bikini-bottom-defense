@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import {seedCompletedStory} from './roster-fixture.mjs'
 
 const target = process.argv[2] || new URL('../比奇堡保卫战.html',import.meta.url).href
 const offline = new URL(target).protocol === 'file:'
@@ -25,7 +26,7 @@ const cell = ({first,last},row,col) => [
 ]
 const openingSquad = [['grill',50],['spongebob',100],['patrick',75],['squidward',175]]
 
-async function open(phone = false) {
+async function open({phone = false, completed = true} = {}) {
   const page = await browser.newPage({
     offline,
     ...(phone ? {viewport:{width:896,height:414},deviceScaleFactor:2,isMobile:true,hasTouch:true}
@@ -43,11 +44,12 @@ async function open(phone = false) {
     const frame = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = fn => frame(time=>fn(window.heldFrameTime ?? time))
   })
+  if(completed) await seedCompletedStory(page)
   await page.goto(target)
   await page.waitForFunction(()=>typeof window.render_game_to_text==='function' &&
     JSON.parse(window.render_game_to_text()).mode==='campaign',null,{timeout:25000})
   await page.evaluate(()=>document.fonts.ready)
-  for(const mode of ['冒险模式','自由对战','残局挑战'])await button(page,mode).waitFor({state:'visible'})
+  for(const mode of [completed?'继续冒险':'冒险模式','选择关卡','自由对战','角色图鉴'])await button(page,mode).waitFor({state:'visible'})
   await page.waitForTimeout(650)
   await page.evaluate(()=>{window.heldFrameTime=performance.now()})
   return page
@@ -82,21 +84,39 @@ async function finishOpening(page,level,flow='skip') {
   return s
 }
 
-async function siege(page,phone=false) {
-  const entrance=button(page,'残局挑战')
-  if(phone)await entrance.tap()
-  else await entrance.click()
-  const s=await finishOpening(page,'蟹堡王大作战',phone?'tap':'auto')
-  assert.equal(s.resources,2175)
-  assert.deepEqual(s.cards.map(c=>[c.id,c.cost]),openingSquad)
-  assert.deepEqual(await page.locator('.paper-rack button').allTextContents(),['50','100','75','175'])
-  assert.equal(s.residents.length,25)
-  assert.equal(new Set(s.residents.map(r=>r[1]*9+r[2])).size,25)
-  assert.equal(s.enemies.length,3)
-  assert.equal(s.shots.filter(([id])=>id==='spongebob').length,2)
-  assert.equal(s.shots.filter(([id])=>id==='squidward').length,1)
-  assert.equal(s.remaining,73)
+// A populated scene built entirely through the normal draft and placement UI.
+async function festivalBoard(page,phone=false) {
+  const press=name=>phone?button(page,name).tap():button(page,name).click()
+  const names=['蟹老板','海绵宝宝','章鱼哥','珊迪','派大星']
+  await press('自由对战')
+  await press('上一片海域')
+  for(const name of names)await press('选择 '+name)
+  await press('开始战斗')
+  const s=await finishOpening(page,'蟹堡狂欢节',phone?'tap':'auto')
+  assert.equal(s.resources,3750)
+  assert.deepEqual(s.cards.map(c=>c.id),['krabs','spongebob','squidward','sandy','patrick'])
+  assert.deepEqual(await page.locator('.paper-rack button').allTextContents(),s.cards.map(c=>String(c.cost)))
+  assert.deepEqual(s.residents,[])
+  assert.deepEqual(s.enemies,[])
+  assert.deepEqual(s.shots,[])
   assert.deepEqual(s.lifebuoys,[0,1,2,3,4].map(row=>[row,'ready']))
+  const rows=[0,2,4,1,3]
+  for(let turn=0;turn<rows.length;turn++){
+    for(const [col,name] of names.entries()){
+      const row=rows[(turn+[0,0,1,2,0][col])%5]
+      await press(name)
+      const pos=cell(s,row,col)
+      if(phone)await page.touchscreen.tap(...pos)
+      else await page.mouse.click(...pos)
+      assert((await read(page)).residents.some(([id,r,c])=>id===s.cards[col].id&&r===row&&c===col))
+    }
+    const wait=Math.max(...(await read(page)).cards.map(c=>c.wait))
+    await tick(page,Math.ceil(wait*1000)+100)
+  }
+  const live=await read(page)
+  assert.equal(new Set(live.residents.map(r=>r[1])).size,5)
+  assert.equal(new Set(live.residents.map(r=>r[1]*9+r[2])).size,live.residents.length)
+  assert(live.enemies.length+live.kills>0)
 }
 
 async function freeDraft(page) {
@@ -113,9 +133,30 @@ async function freeDraft(page) {
   assert.equal((await read(page)).elapsed,0)
 }
 
+async function defendReef(page) {
+  const rows=[2,4,0,3,1]
+  for(let turn=0;turn<52;turn++){
+    const state=await read(page)
+    if(state.mode!=='playing')break
+    for (const [x,y] of state.burgers) if(y>136)await page.mouse.click(x,y)
+    for (const [slot,col] of [[1,0],[2,1],[4,2],[3,5]]){
+      const s=await read(page)
+      const card=s.cards[slot-1]
+      if(card.wait>0 || s.resources<card.cost)continue
+      if(col>=2 && s.residents.filter(r=>r[2]===1).length<5)continue
+      if(col===5 && s.residents.filter(r=>r[2]===2).length<4)continue
+      const row=rows.find(r=>!s.residents.some(d=>d[1]===r&&d[2]===col))
+      if(row!==undefined)await place(page,slot,row,col)
+    }
+    if(turn===34)await screen(page,'reinforced')
+    await tick(page,4400)
+  }
+}
+
 async function screen(page,name) {
   await page.mouse.move(1,1)
   await page.waitForTimeout(200)
+  await page.locator('.sea-change.sweep').waitFor({state:'hidden'})
   const file = join(out,name)
   await page.screenshot({path:file+'.png'})
   const s = await read(page)
@@ -137,9 +178,15 @@ async function place(page,key,row,col) {
 }
 
 try {
+  const home = await open({completed:false})
+  assert.deepEqual((await read(home)).unlocked,['spongebob','krabs'])
+  await screen(home,'home')
+  await home.close()
   const page = await open()
-  await screen(page,'home')
-  await siege(page)
+  const full = await read(page)
+  assert.equal(full.unlocked.length,24)
+  assert.equal(full.campaignLevel,30)
+  await festivalBoard(page)
   await screen(page,'open')
   await tick(page,630)
   const active = await read(page)
@@ -150,8 +197,8 @@ try {
   await page.mouse.click(...cell(active,3,6),{button:'right'})
   const cancelled = await read(page)
   assert.equal(cancelled.selected,'')
-  assert.equal(cancelled.residents.length,25)
-  assert.equal(cancelled.resources,2175)
+  assert.deepEqual(cancelled.residents,active.residents)
+  assert.deepEqual(cancelled.cards,active.cards)
   await tick(page,2300)
   await screen(page,'battle')
 
@@ -167,6 +214,7 @@ try {
   assert.equal(await page.locator('.game-canvas').count(),1)
   await button(page,'关闭').last().click()
   assert.equal((await read(page)).mode,'paused')
+  await button(page,'返回主菜单').click()
   await freeDraft(page)
   await screen(page,'draft')
   for(const name of ['蟹堡烤炉','海绵宝宝','派大星','章鱼哥']) await button(page,'选择 '+name).click()
@@ -199,26 +247,28 @@ try {
   // Let the first line of defence go, then play through with real inputs.
   await tick(page,185000)
   assert.equal((await read(page)).mode,'defeat')
-  await siege(page)
-  await tick(page,210000)
-  assert.equal((await read(page)).mode,'defeat')
   await button(page,'再次挑战').click()
-  const start=await finishOpening(page,'蟹堡王大作战')
-  assert.equal(start.resources,2175)
-  for (const [row,col] of [[1,0],[1,1],[3,0],[0,0],[2,0],[4,0]]) {
-    const money=(await read(page)).resources
-    await button(page,'撤回居民').click()
-    await page.mouse.click(...cell(start,row,col))
-    assert.equal((await read(page)).resources,money,'no refund in the shore levels')
-    await place(page,4,row,col)
-    await tick(page,8000)
-  }
-  await screen(page,'reinforced')
-  await tick(page,210000)
+  const start=await finishOpening(page,'珊瑚浅滩')
+  assert.equal(start.resources,empty.resources)
+  assert.deepEqual(start.cards,empty.cards)
+  await place(page,2,2,1)
+  const money=(await read(page)).resources
+  await button(page,'撤回居民').click()
+  await page.mouse.click(...cell(start,2,1))
+  assert.equal((await read(page)).resources,money,'no refund in the shore levels')
+  assert.deepEqual((await read(page)).residents,[])
+  await button(page,'菜单').click()
+  await button(page,'重新开始').click()
+  const replay=await finishOpening(page,'珊瑚浅滩')
+  assert.equal(replay.resources,start.resources)
+  assert.deepEqual(replay.cards,start.cards)
+  await defendReef(page)
   const won=await read(page)
   assert.equal(won.mode,'victory')
-  assert.equal(won.kills,73)
-  assert.equal(won.campaignLevel,1)
+  assert.equal(won.kills,start.remaining)
+  assert.equal(won.campaignLevel,full.campaignLevel)
+  assert.deepEqual(won.done,full.done)
+  assert.deepEqual(won.unlocked,full.unlocked)
   await button(page,'重新选阵').click()
   const saved=await read(page)
   assert.equal(saved.mode,'loadout')
@@ -255,8 +305,8 @@ try {
   await screen(page,'forms')
   await page.close()
 
-  const phone = await open(true)
-  await siege(phone,true)
+  const phone = await open({phone:true})
+  await festivalBoard(phone,true)
   await phone.setViewportSize({width:390,height:844})
   await screen(phone,'portrait')
   await phone.setViewportSize({width:896,height:414})
@@ -269,6 +319,8 @@ try {
   await phone.touchscreen.tap(...cell(mobile,3,6))
   assert((await read(phone)).residents.some(([id,row,col])=>id==='patrick' && row===3 && col===6))
   await button(phone,'菜单').tap()
+  assert(await button(phone,'继续防守').isVisible())
+  await button(phone,'返回主菜单').tap()
   assert(await button(phone,'自由对战').isVisible())
   await phone.close()
   assert.deepEqual(issues,[])

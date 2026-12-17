@@ -1,0 +1,34 @@
+.level-patty, button .level-patty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.level-patty.is-locked .patty-paint {filter:saturate(.72)}
+.patty-clasp,.patty-pennant,.patty-crown,.patty-caption,.patty-underside {
+  transition: transform .36s cubic-bezier(.27,.76,.3,1.19),opacity .13s linear;
+}
+.patty-crown {transform-origin:110px 115px}
+.patty-caption {
+  word-spacing:-7px;
+  font: bold 33px KaiTi, STKaiti, 'Microsoft YaHei', serif;
+  transform-origin:110px 119px;
+  opacity:0;
+  transform:scale(.88,.36);
+}
+.patty-underside {
+  transform-origin:110px 122px;
+  transform:scaleY(.15);
+  opacity:0;
+}
+.patty-pennant {transform-origin:147px 91px}
+.level-patty.is-open .patty-crown {transform:translate(-8px,-52px) rotate(-9deg) scale(.98,.9)}
+.level-patty.is-open .patty-caption,
+.level-patty.is-open .patty-underside {
+  opacity:1;
+  transform:none;
+  transition-delay:.06s;
+}
+.level-patty.is-open .patty-pennant {transform:translate(36px,30px) rotate(14deg)}
+@media (prefers-reduced-motion:reduce) { .level-patty * {transition:none} }

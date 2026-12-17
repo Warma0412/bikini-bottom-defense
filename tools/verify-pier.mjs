@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
+import {seedCompletedStory} from './roster-fixture.mjs'
 const target=process.argv[2]||new URL('../比奇堡保卫战.html',import.meta.url).href
 const out=fileURLToPath(new URL('../.trae/screenshots/ink/',import.meta.url))
 await mkdir(out,{recursive:true})
@@ -18,6 +19,7 @@ const btn=name=>page.getByRole('button',{name,exact:true}).last().click()
 const image=async name=>{
   await page.mouse.move(1,1)
   await page.waitForTimeout(230)
+  await page.locator('.sea-change.sweep').waitFor({state:'hidden'})
   await page.screenshot({path:join(out,name+'.png')})
 }
 const cell=(s,row,col)=>[s.first[0]+col*(s.last[0]-s.first[0])/8,s.first[1]+row*(s.last[1]-s.first[1])/4]
@@ -38,6 +40,8 @@ async function play(mode){
   }
   await btn('推荐阵容')
   const pre=await state()
+  assert.equal(pre.unlocked.length,24)
+  assert.equal(pre.campaignLevel,30)
   assert.equal(pre.level,['珊瑚浅滩','水母田','深海峡谷'][mode])
   assert.equal(pre.cards.length,mode===2?10:6)
   assert.deepEqual(pre.cards.slice(0,2).map(c=>c.id),['grill','spongebob'])
@@ -77,10 +81,13 @@ async function play(mode){
   const end=await state()
   console.log(end.level,end.mode,end.kills,end.elapsed,end.lifebuoys,incoming)
   assert.equal(end.mode,'victory')
-  assert.equal(end.campaignLevel,1)
+  assert.equal(end.campaignLevel,pre.campaignLevel)
+  assert.deepEqual(end.done,pre.done)
+  assert.deepEqual(end.unlocked,pre.unlocked)
   assert.equal(end.remaining,0)
 }
 try{
+  await seedCompletedStory(page)
   await page.addInitScript(()=>{
     const frame=window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame=f=>frame(t=>f(window.hold??t))

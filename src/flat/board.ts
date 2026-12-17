@@ -3,13 +3,16 @@ import type { CombatEffects } from '../campaign/effects'
 import type { Point } from '../campaign/point'
 import type { DefenderUnit,EnemyUnit,ProjectileUnit,ResourceUnit } from '../campaign/types'
 import { drawBeach } from './beach'
+import { paperTooth } from './WaterWash'
 import { drawBike, drawFish } from './fish'
 import { drawFriend } from './friends'
 import { FOOT_IN_TILE, TILE_H, TILE_W, residentScale, visitorScale } from './scale'
 import { manager } from './manager'
 import { extra, paint, bun, type Pen } from './extra'
+import { wear, type Wear } from './wear'
 
 interface Field {
+  tutorialColumn?:number
   levelId:number
   incoming?:{kind:string,row:number,at:number}
   elapsed:number
@@ -48,24 +51,24 @@ function ink(g:Pen,x:number,y:number,scale=1) {
   g.translate(x,y);g.scale(scale,scale)
   g.lineJoin='round';g.lineCap='round'
 }
-export function partner(g:Pen,id:string,t:number,action=0,hurt=0){
+export function partner(g:Pen,id:string,t:number,action=0,hurt=0,condition:Wear=0){
   g.save()
   g.lineJoin='round';g.lineCap='round'
-  if(id==='krabs' || id==='krabs_coin') manager(g,t,action,hurt,id==='krabs_coin')
-  else if(!drawFriend(g,id,t,action,hurt)) extra(g,id,t,action)
+  if(id==='krabs' || id==='krabs_coin') manager(g,t,action,hurt,id==='krabs_coin',condition)
+  else if(!drawFriend(g,id,t,action,hurt,condition)) extra(g,id,t,action,hurt,condition)
   g.restore()
 }
-export function visitorPortrait(g:Pen,id:string,t:number,attack:number,hurt:number,shield:boolean,stopped:boolean){
+export function visitorPortrait(g:Pen,id:string,t:number,attack:number,hurt:number,shield:boolean,stopped:boolean,condition:Wear=0,armor:Wear=0){
   g.save()
   g.lineJoin='round';g.lineCap='round'
-  drawFish(g,id,t,attack,hurt,shield,stopped)
+  drawFish(g,id,t,attack,hurt,shield,stopped,condition,armor)
   g.restore()
 }
-function onTile(g:Pen,id:string,x:number,y:number,t:number,action=0,hurt=0,spawn=1){
+function onTile(g:Pen,id:string,x:number,y:number,t:number,action=0,hurt=0,spawn=1,condition:Wear=0){
   const s=residentScale(id)
   ink(g,x,y-s.lift,spawn)
   g.scale(s.x,s.y)
-  partner(g,id,t,action,hurt)
+  partner(g,id,t,action,hurt,condition)
   g.restore()
 }
 function bubble(g:Pen,x:number,y:number,r:number){
@@ -115,21 +118,12 @@ function shot(g:Pen,p:ProjectileUnit,t:number) {
     for(let i=0;i<3;i++)o(x-10*i,y,8+i*5,25+i*6,'',c.ability==='knockback'?'#d19d54':'#f198dc',3)
   }
 }
-function health(g:Pen,x:number,y:number,f:number,color:string){
-  g.save()
-  g.translate(x,y+1)
-  g.beginPath();g.roundRect(-34,-4.5,68,9,4);g.fillStyle='#683e31';g.fill()
-  g.fillStyle=f<.26?'#ff6546':color
-  g.beginPath();g.roundRect(-32,-2.5,Math.max(1,64*f),5,2);g.fill()
-  g.restore()
-}
 function friend(g:Pen,d:DefenderUnit,t:number){
   const x=wx(d.position.x+d.offset.x)
   const y=foot(d.row)+(d.relocation?d.offset.z*TILE_H/CELL_Z:0)
   const spawn=d.spawn
   shadow(g,x,y,residentScale(d.kind).shadow*spawn)
-  onTile(g,d.kind,x,y-d.offset.y*84,t+d.id*.972,phase(d.attackPulse,.5),phase(d.hurt,.18),spawn)
-  if(d.health<d.maxHealth)health(g,x,y,d.health/d.maxHealth,'#97e568')
+  onTile(g,d.kind,x,y-d.offset.y*84,t+d.id*.972,phase(d.attackPulse,.5),phase(d.hurt,.18),spawn,wear(d.health,d.maxHealth))
 }
 function sandWake(g:Pen,x:number,y:number,t:number,depth:number){
   ink(g,x,y-4)
@@ -189,20 +183,11 @@ function visitor(g:Pen,e:EnemyUnit,t:number,idle:number){
   }
   ink(g,x,baseline+depth*93)
   g.scale(s.x,s.y)
-  visitorPortrait(g,e.kind,t+idle+.49*e.id,phase(e.attackPulse,.35),phase(e.hurt,.14),e.shield>0,freeze||e.stunUntil>t)
+  visitorPortrait(g,e.kind,t+idle+.49*e.id,phase(e.attackPulse,.35),phase(e.hurt,.14),e.shield>0,freeze||e.stunUntil>t,
+    wear(e.health,e.maxHealth),e.shield>0?wear(e.shield,e.maxShield):0)
   g.restore()
   g.restore()
   if(depth)sandWake(g,x,y,t,depth)
-  if(e.kind!=='plankton_scout'&&e.health<e.maxHealth&&!depth&&!altitude)health(g,x,baseline,e.health/e.maxHealth,'#ffb95c')
-  if(e.kind==='plankton_scout'){
-    const ratio=(e.health+e.shield)/(e.maxHealth+e.maxShield)
-    ink(g,x,baseline,.88)
-    const {p}=paint(g)
-    p('M-68 -7 H72 Q79 0 72 7 H-68 Q-75 0 -68 -7','#6c4031','#41261a',2.7)
-    g.fillStyle=e.shield?'#7deaf6':'#ef7963'
-    g.beginPath();g.roundRect(-67,-4,136*ratio,8,4);g.fill()
-    g.restore()
-  }
   if(freeze){
     const bottom=e.kind==='wild_jelly'||e.kind==='dirty_bubble_air'?30:0
     ink(g,x,baseline-bottom,Math.min(.98,s.shadow/48))
@@ -270,6 +255,7 @@ export class Board {
       paint.fillStyle=wash;paint.fillRect(0,0,this.back.width,this.back.height)
       this.transform(paint)
       drawBeach(paint,rows,undefined,state.levelId)
+      paperTooth(paint,this.back.width,this.back.height,.32)
       this.key=landscape
     }
     g.resetTransform();g.drawImage(this.back,0,0)
@@ -277,8 +263,8 @@ export class Board {
     g.lineCap='round';g.lineJoin='round'
     const show=hover&&rows.includes(hover.row)&&(state.choice||state.movingMode||state.remove)
     const taken=hover&&defenders.some(d=>d.col===hover.col&&d.row===hover.row)
-    if(state.levelId===1&&!defenders.length&&state.choice&&!state.idle&&!show){
-      const x=xCenter(1),y=foot(2)
+    if(state.tutorialColumn!==undefined&&state.choice&&!state.idle&&!show){
+      const x=xCenter(state.tutorialColumn),y=foot(2)
       g.save()
       g.fillStyle='#fdffaf9e';g.strokeStyle='#fffbd0';g.lineWidth=5
       g.beginPath();g.roundRect(x-79,y-143,158,148,13);g.fill();g.stroke()
@@ -326,7 +312,7 @@ export class Board {
       const fade=Math.max(0,1-(seconds*2)**3)
       ink(g,x,y);g.rotate(1.53*Math.min(1,seconds*3.5));g.globalAlpha=fade
       g.scale(s.x*fade,s.y*fade)
-      visitorPortrait(g,kind,t,0,1,false,true);g.restore()
+      visitorPortrait(g,kind,t,0,1,false,true,2);g.restore()
     }
     for(const p of state.projectiles)shot(g,p,t)
     if((state.levelId===-3||state.levelId===-4||state.levelId>=5)&&(!state.incoming || state.incoming.at-t>2.6)){

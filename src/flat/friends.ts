@@ -1,9 +1,11 @@
+import { bandage, fracture, rip, smoke, sweat, type Wear } from './wear'
+
 // Native-size cels. Each pose is assembled at the feet, then animated about
 // the actual shoulders, mouth, wrists and eyelids. Cache only fixed ink paths.
 type Context = CanvasRenderingContext2D
 const ink = '#302315', paper = '#fffef6', black = '#171519', lemon = '#fff34f'
 const paths = new Map<string, Path2D>()
-function brush(g: Context) {
+function brush(g: Context, wear: Wear) {
   function paint(shape: Path2D, fill: string, edge: string, width: number) {
     if (fill) { g.fillStyle = fill; g.fill(shape) }
     if (edge) { g.strokeStyle = edge; g.lineWidth = width; g.stroke(shape) }
@@ -31,7 +33,7 @@ function brush(g: Context) {
     draw()
     g.restore()
   }
-  return { g, p, l, e, limb, at }
+  return { g, p, l, e, limb, at, wear }
 }
 type Brush = ReturnType<typeof brush>
 
@@ -40,14 +42,30 @@ function blink(t: number) {
   return Math.min(1, 0.04 + 11 * Math.abs(moment - 3.8))
 }
 
-function spongeFace(b: Brush, t: number, attack: number, fighting: boolean) {
-  const { g, p, e, l, at } = b
+function spongeFace(b: Brush, t: number, attack: number, fighting: boolean, hurt: number) {
+  const { g, p, e, l, at, wear } = b
   const active = fighting || attack > 0.24
   for (const s of [-1, 1]) {
     at(14 + s * 15.65, -146, 0, () => {
       const open = blink(t)
+      if (hurt > .36) {
+        g.scale(s,1)
+        l('M12 -9 L-11 0 L10 7 M13 12 L3 10', black, 3)
+        return
+      }
       g.scale(s, Math.max(0.3, open))
       if (open < 0.3) { l('M-14 1 Q0 -8 14 3', black, 3.7); return }
+      if (wear && !active) {
+        e(0, 0, 16, 16.9, paper, black, 1.47)
+        const k = wear === 2 ? .67 : 1
+        e(s*3, 2, 7*k, 8*k, '#68bbd6', '#2b4657', 1.1)
+        e(s*3, 2, 4*k, 5*k, black)
+        e(s*3-1, 0, 1.4, 1.4, paper)
+        p('M-14 -9 Q-1 -27 15 -7 L16 -3 Q-4 -6 -14 -9Z',lemon,'#71581b',1.4)
+        l('M-15 -12 Q-9 -10 12 -7',black,2.2)
+        l('M-13 12 Q1 23 10 15','#ad7e31',1.55)
+        return
+      }
       if (active) {
         p('M-16 -6 L9 -15 Q18 -10 16 5 Q3 1 -16 8 Z', paper, '#4c4014')
       } else {
@@ -72,6 +90,15 @@ function spongeFace(b: Brush, t: number, attack: number, fighting: boolean) {
     e(16, -119, 7.7, 7.95, '#70baca', '#464836', 1.56)
     e(16, -119, 4, 4.8, '#21445b')
     e(13.9, -122.3, 1.5, 1.3, paper)
+  } else if (wear || hurt > .36) {
+    if (wear === 2 || hurt > .36) {
+      p('M-8 -112 Q0 -133 28 -123 Q39 -119 37 -111 Q13 -118 -8 -112Z','#772a28',ink,1.8)
+      p('M4 -122 L5 -115 L13 -116 L13 -125 M17 -125 L17 -116 L25 -115 L26 -123',paper,ink,1.36)
+      l('M4 -108 Q12 -112 24 -108','#b98531',1.8)
+    } else {
+      p('M7 -120 L7 -111 L16 -112 L16 -121 M20 -121 L20 -112 L29 -112 L29 -121',paper,ink,1.4)
+      l('M-7 -117 Q8 -124 36 -120 M-10 -115 L-6 -119',ink,2.1)
+    }
   } else {
     p('M7 -121 L7 -111 Q10 -109 16 -111 L16 -121 M20 -121 L20 -111 Q25 -110 29 -112 L29 -123', paper, '#624623', 1.43)
     l('M-16 -131 C-5 -116 30 -115 43 -129 M-19 -129 Q-18 -133 -13 -132', '#472d15', 1.74)
@@ -120,7 +147,7 @@ function costume(b: Brush, id: string, t: number, a: number) {
     l('M-34 -181 Q-1 -176 52 -180', '#ff8e71', 2.2)
     e(13, -174, 5, 5, '#fff4cf')
   } else if (id === 'spongebob_chef') {
-    at(1, -177, -0.061 + Math.sin(t * 2) * 0.02, () => { g.translate(0, 177); chefHat(b) })
+    at(1, -177, -0.061 -.16*b.wear + Math.sin(t * 2) * 0.02, () => { g.translate(0, 177); chefHat(b) })
     p('M-25 -84 L39 -86 L41 -51 Q11 -46 -26 -49Z', '#fffcef')
     p('M-35 -82 Q-13 -77 12 -75 Q39 -81 51 -84 L49 -75 L20 -69 L28 -61 L19 -61 L11 -69 L4 -61 L-2 -64 L4 -69 L-34 -74Z', '#ea4b3a')
   } else if (id === 'spongebob_jelly') {
@@ -130,9 +157,10 @@ function costume(b: Brush, id: string, t: number, a: number) {
       e(x, -177, 10.5, 8.7, '#aeebf1', '#65719b', 1.2)
       e(x - 4, -180, 2.7, 4.8, paper, '', 1, 0.71)
     }
+    if (b.wear===2) fracture(g,-2,-177,.45)
   } else if (id === 'spongebob_frost') {
     p('M-45 -177 C-42 -216 11 -230 42 -203 Q56 -195 57 -176Z', '#50b9e0', '#225679')
-    e(-6, -219, 12, 10.6, paper, '#355471')
+    if (b.wear<2) e(-6, -219, 12, 10.6, paper, '#355471')
     p('M-50 -179 Q8 -187 59 -181 L58 -167 Q14 -171 -43 -165Z', '#e6fbff', '#27495e')
     snow(b, 15, -199, 1.02, 0.18)
     p('M-46 -87 Q-6 -74 52 -88 L53 -74 Q9 -60 -42 -73 L-46 -70 L-62 -48 L-73 -58 L-54 -79Z', '#3bb3e0', '#335a74')
@@ -218,7 +246,9 @@ function sponge(b: Brush, id: string, t: number, a: number, hurt: number) {
   for (const [x,y,w,h] of [[-26,-170,5.2,7.4],[-17,-159,2.6,3.9],[-28,-151,2.9,4.7],[-24,-119,2.3,3.4],[-20,-99,4.4,6.7],[47,-172,2.5,4.2],[44,-113,4.2,6.4],[37,-97,2.6,3.7]]) {
     e(x, y, w, h, '#c6ab28', '', 1, 0.061)
   }
-  spongeFace(b, t, equipped ? 0 : a, karate)
+  spongeFace(b, t, equipped ? 0 : a, karate, hurt)
+  if (b.wear) bandage(g,-14,-108,.9,-.48)
+  if (b.wear === 2) sweat(g,-45,-149,t,1.08)
   p('M54 -111 Q59 -108 61 -96 Q60 -91 52 -94', paper, ink, 1.33)
   if (karate) {
     glove(b, 59 + a * 20, -86 - a * 14, 1, a)
@@ -237,12 +267,17 @@ function sponge(b: Brush, id: string, t: number, a: number, hurt: number) {
   p('M-51 -94 Q-53 -104 -45 -116 Q-41 -121 -36 -117 Q-32 -112 -34 -94 Q-42 -90 -51 -94Z', paper)
   l('M-48 -96 L-45 -107', '#c7d4df', 1.63)
   if (id !== 'spongebob') costume(b, id, t, a)
+  if (b.wear === 2) {
+    if (karate) rip(g,30,-175,lemon,.84,.04)
+    else if (id === 'spongebob_chef') rip(g,28,-60,'#90552c',.79)
+    else rip(g,31,-71,lemon,.86)
+  }
   if (equipped) tool(b, id, t, a)
 }
 
 function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
   const snow=role==='patrick_snow', band=role==='patrick_band'
-  const { g, p, l, e, at } = b
+  const { g, p, l, e, at, wear } = b
   const pink = '#fa9290', red = '#722f2a', berry = '#8f5044'
   g.scale(0.972, 0.95)
   g.translate(-5, 0)
@@ -258,7 +293,7 @@ function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
     if(snow){
       p('M-28 -169Q-12 -214 8 -214Q25 -212 27 -178L-18 -159Z','#219db1',red,1.9)
       p('M-30 -174Q-12 -184 25 -183L28 -172Q-4 -173 -27 -163Z','#f9ffff',red,1.75)
-      e(8,-216,10,10,paper,red,1.82)
+      if (wear<2) e(8,-216,10,10,paper,red,1.82)
       p('M-36 -112L-69 -123L-63 -107L-78 -100L-37 -97Z M-36 -105Q-20 -87 39 -100L46 -86 Q-9 -72 -44 -93Z','#299dbb',ink,1.85)
       l('M-24 -99L-29 -87 M-7 -94L-10 -82 M14 -94L14 -81 M30 -96L34 -84','#fffdde',4)
     }else if(band){
@@ -270,6 +305,7 @@ function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
       p('M-7 -211Q-23 -232 1 -233Q24 -228 4 -213Z','#fffbd7',ink,1.7)
       e(3,-200,6.5,7.8,'#ffcc37',ink,1.24)
     }
+    if(wear) rip(g,band?-19:-15,band?-60:-31,pink,1.11)
     at(-32, -113, -hurt * 0.871 - a * 0.33, () => {
       p('M0 -3 C-17 10 -32 39 -32 66 C-29 92 -12 88 -5 70 Q2 48 15 26', pink, red, 1.8)
       l('M13 30 Q16 27 18 23 M-25 43 L-23 41', berry, 1.25)
@@ -285,13 +321,24 @@ function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
       g.scale(1, open)
       for (const side of [1, -1]) {
         e(side * 9.4, 0, side > 0 ? 9.4 : 11.1, 15.4, paper, '#321d1c', 1.56)
-        e(side * 8.45 + 2.5, 0.4, 3.15, 5.21, black)
+        e(side * 8.45 + 2.5, 0.4, wear===2?2.6:3.15, wear===2?3.1:5.21, black)
+        if(wear) l(side===1?'M3 -9 L16 -4':'M-20 -5 L-3 -9',red,2.6)
       }
     })
     p('M-13 -166 L-8 -171 L-1 -172 L-4 -170 L-1 -170 L-8 -166 L-7 -168Z M16 -176 L23 -172 L21 -172 L24 -168 L18 -171 L19 -169 L15 -172Z', '#29151d', '#29151d', 0.96)
-    p('M-14 -126 Q2 -114 25 -119 Q18 -116 25 -104 Q-3 -96 -14 -126Z', '#61181f', '#461113', 1.95)
-    p('M-5 -109 Q1 -114 7 -110 Q14 -112 20 -104 Q7 -100 -5 -109Z', '#f37070', '#461113', 1.15)
-    l('M-15 -123 L-13 -127 M23 -104 L27 -104', red, 1.34)
+    if (wear === 2 || hurt > .3) {
+      p('M-8 -111 Q6 -139 28 -113 Q32 -101 20 -107 Q4 -112 -6 -105Z','#61181f',red,2.1)
+      p('M-2 -119 Q13 -128 25 -115 Q9 -118 -2 -114Z',paper,'')
+      l('M-8 -124 L-1 -128 M21 -127 L26 -126',berry,1.6)
+    } else if (wear) {
+      l('M-6 -109 Q13 -126 27 -112 M-8 -113 Q-8 -109 -5 -106',red,2.4)
+    } else {
+      p('M-14 -126 Q2 -114 25 -119 Q18 -116 25 -104 Q-3 -96 -14 -126Z', '#61181f', '#461113', 1.95)
+      p('M-5 -109 Q1 -114 7 -110 Q14 -112 20 -104 Q7 -100 -5 -109Z', '#f37070', '#461113', 1.15)
+      l('M-15 -123 L-13 -127 M23 -104 L27 -104', red, 1.34)
+    }
+    if(wear===2) sweat(g,-21,-145,t,.85)
+    if(wear===2) bandage(g,-20,-112,.84,-.85)
   })
   if(snow){
     at(59+18*a,-76-38*a,.23*a,()=>{
@@ -308,6 +355,7 @@ function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
       p('M-47 -13L47 -13L45 23 Q0 41 -45 23Z','#2368a5',ink,2)
       l('M-45 -9L-29 23L-12 -4L0 27L17 -7L33 24L47 -11','#ffda54',3.7)
       e(0,-14,48,11,paper,ink,2.2)
+      if (wear===2) rip(g,4,-14,'#473046',1.03,.05)
       l('M-43 22Q0 38 44 22','#feac33',5.1)
     })
     for(const side of [-1,1])at(10+side*60,-70,side*(.57+.32*Math.sin(t*5+side)+a*.86),()=>{
@@ -327,6 +375,7 @@ function patrick(b: Brush, t: number, a: number, hurt: number, role:string) {
     l('M47 -34 L47 -27 M28 -39 L67 -49', '#78441d', 1.06)
     p('M63 -31 L71 -33 L70 -26 Q67 -21 63 -24Z', '#edb15c', '#613318', 1.13)
     e(67, -28, 1.1, 1.7, '#613318')
+    if(wear===2) l('M26 -39 L30 -31 L27 -28 L36 -20 L33 -15 L39 -7','#462421',3)
   })
 }
 
@@ -360,6 +409,7 @@ function squid(b: Brush, conductor: boolean, t: number, a: number, hurt: number)
   } else {
     p('M-12 -161 L-1 -150 L1 -157 L8 -151 L8 -160Z', '#c39026', '#61431e', 1.39)
   }
+  if(b.wear) rip(g,0,-116,skin,.82)
   at(0, -208, -0.084 * play, () => {
     p('M-19 0 C-58 -12 -49 -60 -6 -61 C24 -63 48 -43 43 -19 Q40 -3 23 -3 Q22 4 27 9 Q39 16 34 24 C28 33 -9 27 -20 33 Q-33 33 -29 21 Q-27 16 -16 14Z', skin, teal, 2)
     l('M-19 -37 Q-3 -44 15 -40 M-14 -43 Q-1 -48 12 -46 M-20 -32 Q1 -37 21 -33', '#517366', 1.35)
@@ -370,9 +420,9 @@ function squid(b: Brush, conductor: boolean, t: number, a: number, hurt: number)
       e(-15, 21, 12 + play * 5, 9 + play * 6, skin, teal, 1.48)
       e(26, 18, 9 + play * 3, 9 + play * 5, skin, teal, 1.45)
     }
-    l('M-21 26 Q-3 18 28 22', '#36564c', 1.71)
+    l(b.wear&&!play?'M-24 29 Q-1 13 28 24':'M-21 26 Q-3 18 28 22', '#36564c', b.wear?2.7:1.71)
     if (play > 0) e(14, 23, 5.7 * play, 6.1 * play, '#263334', teal, 1.4)
-    const close = Math.max(play, 1 - blink(t + 1.53))
+    const close = Math.max(play, hurt, b.wear===2?.66:0, 1 - blink(t + 1.53))
     l('M-11 -22 Q-1 -23 4 -29 M12 -30 Q17 -25 28 -25', teal, 1.26)
     for (const s of [1, -1]) at(11 + 10 * s, -11, 0, () => {
       e(0, 0, 10.4, 14.4, '#fff4c9', teal, 1.49)
@@ -386,6 +436,8 @@ function squid(b: Brush, conductor: boolean, t: number, a: number, hurt: number)
       }
       l('M-11 0 Q1 -1 11 0', teal, 1.55)
     })
+    if(b.wear) bandage(g,-25,-18,.82)
+    if(b.wear===2) sweat(g,35,-31,t,.96)
     at(13, 2, -play * 0.498, () => {
       p('M-1 -5 Q5 -4 13 5 C19 16 16 43 4 40 C-7 39 4 14 -2 3', '#b2d8c8', teal, 1.82)
       l('M8 36 Q14 32 13 23', '#89b4a3', 1.25)
@@ -446,6 +498,12 @@ function grill(b: Brush, t: number, a: number, hurt: number) {
   p('M-66 -112 L-23 -92 L68 -106 L67 -25 L-22 -9 L-65 -29Z', '#516477', steel, 2.4)
   p('M-66 -111 L-23 -92 L-22 -9 L-65 -29Z', '#304354', steel, 1.94)
   l('M-18 -12 L-19 -92 L64 -103', '#7b888f', 1.42)
+  if (b.wear) fracture(g,38,-55,b.wear===2?1.21:.8)
+  if (b.wear===2) {
+    p('M-54 -81 L-32 -66 L-35 -47 L-57 -51Z','#192532',steel,2)
+    l('M-48 -65 L-32 -59 L-41 -41 L-26 -28','#ed6f48',3.2)
+    smoke(g,-45,-118,t,1.5)
+  }
   p('M-68 -118 L19 -128 L70 -113 L70 -104 L-23 -92 L-68 -109Z', '#38373a', steel, 1.83)
   p('M-68 -118 L19 -128 L70 -113 L-23 -100Z', '#534644', steel, 1.49)
   l('M-62 -117 L20 -126 M-48 -111 L38 -122 M-37 -107 L50 -118 M-26 -103 L60 -115', '#342d30', 1.57)
@@ -472,8 +530,8 @@ function grill(b: Brush, t: number, a: number, hurt: number) {
   }
 }
 
-export function drawFriend(g: Context, id: string, t: number, action: number, hurt: number): boolean {
-  const b = brush(g)
+export function drawFriend(g: Context, id: string, t: number, action: number, hurt: number, condition:Wear=0): boolean {
+  const b = brush(g,condition)
   g.save()
   g.lineCap = 'round'
   g.lineJoin = 'round'

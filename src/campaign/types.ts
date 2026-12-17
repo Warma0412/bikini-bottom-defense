@@ -99,6 +99,7 @@ export interface GameSnapshot {
   cooldowns: Record<string, number>
   speed: number
   waiting?: boolean
+  tutorial?: { kind: string; column: number; x: number; y: number }
   intro?: number
   slots?: number
   retiring: boolean

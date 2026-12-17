@@ -1,9 +1,8 @@
 :root {
   font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; color:#48281b;
   --ink:#41262a;--edge:#6d391e;--gold:#ffe89b;--cream:#fff5d2;--sea:#08686d;
-  --grain:repeating-radial-gradient(ellipse 16em 1.8em at 31% 69%,#ffda9024 0 5%,transparent 7% 15%,#7f3a2129 16% 19%,transparent 21% 31%);
-  --wood:var(--grain),linear-gradient(#db8d4e,#a55632);
-  --paper:radial-gradient(ellipse at 50% 35%,#fff8df,#fce7ac 97%);
+  --wood:linear-gradient(#db8d4e,#a55632);
+  --marine:#16455c;--ivory:#fff8df;--tangerine:#ffb840;
   background:#63d5e5;
 }
 * {box-sizing:border-box}
@@ -30,13 +29,15 @@ button svg{width:1.15em;height:1.15em;flex:none}
 button:not(:disabled):hover{filter:brightness(1.09)}
 .icon-button:hover{transform:rotate(-5deg) translateY(-2px)}
 .primary-button,.secondary-button,.segmented button{
-  min-height:2.6em;padding:.48em .85em;border:2px solid var(--edge);border-radius:.64em .36em .6em .34em;
-  background:var(--grain),#ffc574;box-shadow:inset 0 2px #fff6b2,inset 0 -3px #d8753e,0 2px #642817
+  min-height:2.75em;padding:.42em 1em;border:.15em solid var(--marine);border-radius:1.15em 1em 1.2em 1em;
+  color:var(--marine);background:#fff4cb;box-shadow:inset 0 .12em white,inset 0 -.19em #f4cc81,0 .12em var(--marine);
 }
 .primary-button,.segmented button.active{
-  background:var(--grain),#168580;color:#fffed3;text-shadow:0 2px #084a54;
-  border-color:#213f40;box-shadow:inset 0 2px #6fe1c1,inset 0 -3px #0e5c61,0 2px #233235
+  color:#fffced;background:linear-gradient(#1ec0b9 0%,#0a9aa4 80%);text-shadow:0 .09em #0b606e;
+  box-shadow:inset 0 .13em #86ede1,inset 0 -.25em #077383,0 .13em var(--marine),0 .25em .1em #213f4021
 }
+.primary-button{font-size:1.2em;letter-spacing:.055em}
+.primary-button svg,.secondary-button svg{stroke-width:2.8}
 .primary-button:disabled{filter:grayscale(.8);opacity:.66}
 .secondary-button:hover,.primary-button:hover{transform:translateY(-2px)}
 .storage-warning{position:absolute;left:8px;bottom:1%;padding:4px;color:#fff;background:#46271f;z-index:10;font-size:13px}

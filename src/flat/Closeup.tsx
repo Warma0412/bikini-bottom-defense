@@ -39,7 +39,7 @@ function story(id:string) {
   return notes[id]??notes[same[id]??id.split('_')[0]]
 }
 
-function CloseupArt({id,play}:{id:string;play:{current:number}}){
+export function CloseupArt({id,play}:{id:string;play:{current:number}}){
   const ref=useRef<HTMLCanvasElement>(null)
   useEffect(()=>{
     const g=ref.current?.getContext('2d')
@@ -73,7 +73,7 @@ function CloseupArt({id,play}:{id:string;play:{current:number}}){
 export function Closeup({id,ids,level,change,back}:{id:string;ids:string[];level:number;change:(id:string)=>void;back:()=>void}){
   const play=useRef(-1000), i=ids.indexOf(id)
   const item=id in DEFENDER_MAP ? DEFENDER_MAP[id] : ENEMY_MAP[id]
-  const produces='ability' in item && item.ability==='produce'
+  const produces='ability' in item && (item.ability==='produce'||item.ability==='trap')
   const healing='healing' in item?item.healing:0
   useEffect(()=>{
     function next(e:KeyboardEvent){

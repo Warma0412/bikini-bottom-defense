@@ -1,38 +1,57 @@
-// Six individually lettered, rounded glyphs with a common cut-out border.
-const letters = [
-  ['translate(40 29) rotate(-11 50 50)', 18, 'M15 12L12 87L40 78 M17 43L38 40 M60 10L57 75Q55 88 70 88L81 87Q92 86 92 66 M60 48Q78 40 90 27'],
-  ['translate(151 15) rotate(-3 50 50)', 13, 'M12 17L87 15 M51 6Q48 32 17 39 M51 24L82 38 M7 51L94 49 M80 51V89Q80 94 67 92 M22 66L55 65L54 84L22 86Z'],
-  ['translate(259 22) rotate(8 50 50)', 12, 'M23 6L7 29 M16 22L16 59 M41 10L85 9L86 27L41 28Z M34 42L95 40 M62 34L62 60 M56 44L33 59 M70 43L92 57 M19 74L83 71 M51 64L51 87 M6 92L94 89'],
-  ['translate(28 136) rotate(-8 50 50) scale(1.04)', 14.5, 'M26 8Q18 26 4 40 M18 28L16 91 M43 12L87 10L87 36L42 38Z M35 57L95 55 M63 42L62 93 M58 58Q49 74 32 85 M69 59L91 82'],
-  ['translate(150 131) rotate(2 50 50)', 18, 'M10 16Q51 11 86 13L85 53Q85 64 66 61 M36 16L33 83 M6 90L94 87'],
-  ['translate(258 131) rotate(6 50 50) scale(1.045)', 14, 'M23 8L21 49 M25 26L40 24 M8 51L39 49L39 84L8 87Z M49 39L91 32 M60 6Q60 71 80 87Q89 95 93 73 M81 9L86 15 M86 51Q76 72 50 89'],
+// Outlines are drawn as individual silhouettes so the width of every brush
+// stroke can change. Counters in 奇, 堡, 保 and 战 stay open at phone sizes.
+const letters=[
+  ['translate(61 39) rotate(-11 50 50) scale(.87)',`
+    M12 7L30 6L29 36L46 31L47 47L29 51L28 70L47 62L49 78L18 94L8 85L11 71Z
+    M54 4L72 5L68 34Q80 27 88 15L99 32Q84 48 68 52L67 71Q66 80 76 77L80 76Q84 74 85 56L100 60C99 82 95 92 78 94Q49 98 50 78Z`],
+  ['translate(157 16) rotate(-2 50 50) scale(.94)',`
+    M9 11L44 9L44 0L61 1L59 9L92 7L91 21L65 21Q75 27 94 30L89 41L82 40L66 36L51 27Q39 39 14 42L8 32Q25 30 35 22L9 25Z
+    M3 45L98 41L97 55L88 56L90 86Q91 101 64 96L61 84L71 83L72 56L4 59Z
+    M13 63L61 60L60 88L15 92Z M29 71L30 80L46 78L47 70Z`],
+  ['translate(266 22) rotate(9 50 50) scale(.98 .93)',`
+    M20 1L32 6L24 19L25 60L12 62L12 33L6 38L0 28Z
+    M34 5L90 3L92 29L69 31L69 35L98 33L97 44L81 45L99 53L92 64Q80 61 69 50L69 62L55 63L55 52Q47 61 33 65L26 56L43 46L29 46L29 36L55 36L55 31L35 32Z
+    M49 14L49 22L76 21L76 12Z
+    M11 68L43 67L43 62L60 61L60 67L91 65L92 76L61 77L61 84L99 83L99 95L1 98L1 86L42 85L43 78L12 80Z`],
+  ['translate(22 146) rotate(-8 50 50) scale(1.12 1.08)',`
+    M22 0L37 6L26 25L27 95L10 97L12 44L4 50L-1 35Z
+    M38 7L90 3L92 40L74 41L74 48L98 47L98 61L80 62Q89 73 103 79L93 93Q79 84 73 72L74 99L57 98L60 73Q50 88 35 94L28 81Q42 75 49 63L30 65L31 51L58 49L58 42L37 43Z
+    M53 19L53 30L77 29L76 17Z`],
+  ['translate(157 130) rotate(1 50 50) scale(1.12 1.14)',`
+    M8 10Q44 6 94 8L92 53C91 67 79 70 58 64L56 49L71 50L73 25L47 25L45 76L100 74L98 92Q49 90 2 96L2 77L27 76L27 27L8 29Z`],
+  ['translate(284 133) rotate(7 50 50) scale(1.14 1.1)',`
+    M15 7L30 6L29 18L42 17L43 31L29 32L29 42L45 41L44 89L16 91L16 99L1 99L2 43L16 42Z M16 57L16 76L30 74L30 56Z
+    M41 32L55 29L52 1L69 1L69 27L96 20L98 35L71 41L75 57L85 40L98 47Q89 65 80 72L87 81L91 67L102 73Q99 98 90 99Q78 100 68 84L51 98L44 85L62 69Q58 58 56 45L46 47Z
+    M73 9L84 0L96 12L85 21Z`],
 ] as const
+
+const star='M-9 -9Q-4 -45 4 -12Q5 -10 7 -9Q40 -14 13 5Q30 36 0 15Q-30 35 -15 6Q-43 -11 -9 -9Z'
 
 export default function TitleArt() {
   return <h1 className="title-art" aria-label="比奇堡保卫战">
-    <svg viewBox="0 0 394 266" fill="none" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    <svg viewBox="0 0 414 256" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
       <defs>
-        <linearGradient id="banana" x2="0" y2="1"><stop stopColor="#fff976"/><stop offset=".54" stopColor="#ffe638"/><stop offset="1" stopColor="#ffac16"/></linearGradient>
-        <linearGradient id="pearl" x2="0" y2="1"><stop stopColor="#fffdee"/><stop offset=".54" stopColor="#fff"/><stop offset="1" stopColor="#8ff9ff"/></linearGradient>
-        <linearGradient id="star" x2=".3" y2="1"><stop stopColor="#ffb532"/><stop offset=".9" stopColor="#ff5d28"/></linearGradient>
+        <filter id="gouache" x="-.1" y="-.1" width="1.2" height="1.2" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="3" result="tooth" seed="71"/>
+          <feDisplacementMap in="SourceGraphic" in2="tooth" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+          <feColorMatrix in="tooth" type="saturate" values="0"/>
+          <feComponentTransfer><feFuncA type="linear" slope=".21"/></feComponentTransfer>
+          <feComposite in2="rough" operator="in"/>
+          <feBlend in2="rough" mode="multiply"/>
+        </filter>
       </defs>
-      {['#074e88','#fffdeb','#072f62','#07529b','#073568','side','shine','face'].map((layer,n)=>
-        <g key={layer} transform={'translate(0 '+[10,6,7,3,0,3,-1,1][n]+')'}>
-          {letters.map(([transform,width,path],i)=>{
-            const front = ['url(#banana)','url(#pearl)'][+(i>=3)]
-            const paint = n===7 ? front : n===6 ? '#ffffed' : n===5 ? (i>=3?'#22c1e6':'#fa7739') : layer
-            return <path key={i} d={path} transform={transform} strokeWidth={width+[26,24,18,15,10,1,0,-.4][n]} stroke={paint}/>
-          })}
+      <g filter="url(#gouache)" fillRule="evenodd">
+        {letters.map(([pose,d],i)=><g key={pose} transform={pose} stroke="#213f43">
+          <path d={d} transform="translate(1.5 6)" fill={i<3?'#ba6942':'#458882'} strokeWidth="4.5"/>
+          <path d={d} fill={i<3?'#ffda63':'#fff5cf'} strokeWidth="3.3"/>
         </g>)}
-      <g transform="translate(38 33) rotate(-22)" stroke="#113b68" strokeWidth="4">
-        <path fill="url(#star)" d="M-7 -9 Q0 -39 8 -10 Q38 -11 13 6 Q23 37 0 16 Q-27 33 -14 6 Q-38 -12 -7 -9Z"/>
-        <path stroke="#ffef91" strokeWidth="3" d="M-5 -6L-1 -14M-13 -3L-16 -3"/>
-      </g>
-      <path stroke="#fff" strokeWidth="3" fill="#fff8a2" d="M365 106Q368 121 378 123Q367 126 365 138Q362 126 352 123Q363 121 365 106Z"/>
-      <path fill="#fff" d="M116 1Q118 12 128 14Q118 16 116 26Q114 16 104 14Q114 12 116 1ZM13 116Q14 125 23 127Q15 129 13 139Q11 129 3 127Q11 125 13 116Z"/>
-      <g fill="white" opacity=".75">
-        <ellipse cx="68" cy="48" rx="4" ry="2.4" transform="rotate(-15 68 48)"/>
-        <ellipse cx="230" cy="30" rx="5" ry="2"/><circle cx="220" cy="31" r="1.7"/>
+        <path d="M70 60l1 8 M193 29L173 30 M223 28h11 M306 28L345 33" fill="none" stroke="#fff9ce" strokeWidth="2.4"/>
+        <g transform="translate(34 76) rotate(-25) scale(.95)" stroke="#56382f">
+          <path fill="#e4764c" strokeWidth="2.7" d={star}/>
+          <path d={star} transform="scale(.62)" fill="#f5ad65" stroke="none"/>
+          <path d="M-5 -5L-2 -14M-15 -4L-11 -4" stroke="#ffe1a0" strokeWidth="2.4"/>
+          <circle cx="2" cy="-4" r="1.5" fill="#ffe4b1"/><circle cx="-5" cy="4" r="1.8" fill="#ffe4b1"/>
+        </g>
       </g>
     </svg>
   </h1>

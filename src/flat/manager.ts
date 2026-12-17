@@ -1,8 +1,9 @@
 import { paint, type Pen } from './extra'
+import { bandage, rip, sweat, type Wear } from './wear'
 
 // Mr Krabs and Larry have quite different silhouettes. Start at the feet so
 // that a shrug, a blink or a thrown coin never changes the contact point.
-export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
+export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean,wear:Wear=0) {
   const {p,o,line}=paint(g)
   const red='#ef3627', shadow='#bc251c', dark='#301b19', navy='#222238'
   const shirt='#b5e3fc', pants='#a0b0df'
@@ -22,9 +23,9 @@ export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
     })
   }
   function eye(side:number){
-    pose(7+side*11,-149,-.109+side*.017+.018*beat+.057*act,()=>{
+    pose(7+side*11,-149,-.109+side*(.017+.084*wear)+.018*beat+.057*act,()=>{
       const blink=(t+.62)%4.3, closed=Math.max(hurt,Math.max(0,1-Math.abs(blink-2.22)*8))
-      const lid=coin ? .24 : .035+.024*beat+.09*act
+      const lid=wear ? .25*wear : coin ? .24 : .035+.024*beat+.09*act
       const h=lid*(1-closed)+closed
       line('M-3 -115Q-12 -122 -11 -126 M0 -117Q-2 -128 0 -132 M3 -116Q11 -123 10 -127',dark,4.4)
       p('M-8 2 C-11 -25 -19 -114 -1 -117 C14 -121 11 -69 8 1Z','#f3f9bf',dark,2.35)
@@ -40,6 +41,7 @@ export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
         p('M-10 54Q-10 14 -3 11Q-7 29 -7 51Z','#ff8b71','')
         line('M-13 109 Q-2 106 11 109','#5c211b',5.6)
       })
+      if(side<0 && wear) sweat(g,-12,-75,t,1.45)
     })
   }
   for(const s of [-1,1]){
@@ -57,6 +59,15 @@ export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
     // The smile is widest on the near cheek. Teeth are outlined as two bands.
     pose(3,-117,-.046,()=>{
       g.scale(1,1+act*.14-hurt*.16)
+      if(wear===2||hurt>.4){
+        p('M-32 -2Q-13 -30 29 -4Q40 9 26 7Q-3 1 -22 8Q-36 12 -32 -2Z','#73222a',dark,2.6)
+        p('M-29 -4Q-12 -27 28 -4L26 1Q-1 -6 -27 2Z','#fffef1',dark,1.7)
+        line('M-18 -11L-16 -1 M-5 -14V-3 M11 -10L9 -1',dark,1.8)
+        return
+      } else if(wear) {
+        line('M-27 2 Q-4 -17 30 1 M-32 -3 L-26 6 M26 4 L33 -4',dark,3.4)
+        return
+      }
       p('M-35 -16 Q-28 -29 -15 -17 Q4 -7 32 -12 Q33 11 12 16 C-11 22 -29 12 -35 -16Z','#6a251e',dark,2.35)
       p('M-30 -19 Q-25 -23 -14 -16 Q6 -7 30 -11 L26 0 Q-10 2 -28 -10Z','#fffef1',dark,1.65)
       p('M-23 5 Q0 10 26 2 Q20 15 4 16 Q-11 17 -23 5Z','#fffef1',dark,1.65)
@@ -74,6 +85,7 @@ export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
     p('M-42 -68L-32 -66L-32 -54L-42 -55Z M49 -67L56 -69L57 -57L50 -55Z',pants,navy,1.71)
     p('M3 -65L37 -67L38 -48L4 -46Z','#ffe558',navy,2.1)
     p('M8 -61L33 -63L34 -52L9 -51Z','#191722',navy,1.8)
+    if(wear) rip(g,-21,-40,red,1.23)
     for(const s of [-1,1])pose(47*s,-101,0,()=>{
       g.scale(s,1)
       p('M-3 -8Q0 -20 14 -13L22 -10 Q27 -1 15 8L2 5',shirt,navy,2.35)
@@ -94,6 +106,7 @@ export function manager(g:Pen,t:number,act:number,hurt:number,coin:boolean) {
             })
           }
           pincer(1,0,0,up?-.05:-.13)
+          if(wear===2&&s<0) bandage(g,-3,6,1.23,.63)
         })
       })
     })

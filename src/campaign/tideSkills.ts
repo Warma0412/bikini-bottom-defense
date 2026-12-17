@@ -4,6 +4,10 @@ import type { CombatEffects } from './effects'
 import type { GameAudio } from '../game/audio'
 import { ATTACK_DURATION,shotOrigin } from './attack'
 
+// The saucer keeps moving through layered crowd control. Heavy armour also resists pushes.
+export const controlTime=(e:Fish,seconds:number)=>e.kind==='plankton_scout'?seconds*.4:seconds
+export const pushScale=(e:Fish)=>e.kind==='plankton_scout'?.15:e.kind==='sponge_robot'?.5:1
+
 const head=(a:Friend|Fish)=>a.position.clone().setY(.78)
 const close=(a:Friend|Fish,b:Friend|Fish,n:number)=>Math.abs(a.row-b.row)<=n&&Math.abs(a.position.x-b.position.x)<=CELL_X*(n+.18)
 export function tideAttack(d:Friend,t:number,party:Friend[],fish:Fish[],fx:CombatEffects,sound:GameAudio,damage:(e:Fish,n:number)=>void){
@@ -33,7 +37,7 @@ export function tideAttack(d:Friend,t:number,party:Friend[],fish:Fish[],fx:Comba
       sound.play('hit')
       fx.ring(d.position,c.accent,2.25*CELL_X)
       for(const e of targets){
-        e.stunUntil=Math.max(t+1,e.stunUntil)
+        e.stunUntil=Math.max(t+controlTime(e,1),e.stunUntil)
         fx.ring(head(e),c.accent,.39)
         damage(e,c.damage)
       }
@@ -48,8 +52,8 @@ export function tideAttack(d:Friend,t:number,party:Friend[],fish:Fish[],fx:Comba
     if(!target)return
     target.buried=false
     target.position.y=0
-    target.stunUntil=Math.max(target.stunUntil,t+2)
-    target.tangledUntil=t+2
+    target.stunUntil=Math.max(target.stunUntil,t+controlTime(target,2))
+    target.tangledUntil=t+controlTime(target,2)
     fx.beam(head(d),target.position.clone().setY(.24),c.accent)
     fx.ring(target.position,c.accent,.56)
     sound.play('hit')

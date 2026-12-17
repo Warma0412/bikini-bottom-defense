@@ -22,13 +22,11 @@
 .flag-menu:hover{transform:rotate(-3deg)}
 .gauge{position:absolute;bottom:1.53em;right:1.03em;width:36em;height:6.5em}
 .sand-controls{display:flex;position:absolute;bottom:1.75em;left:4.8em;align-items:center;gap:.72em}
-.sand-controls button,.pause-access button{display:flex;gap:.32em;align-items:center;justify-content:center;font-size:max(1.19em,11px);padding:.41em .78em;border-radius:.5em .29em .48em .38em;color:#68381c;background:linear-gradient(175deg,#fff2bd,#f2d496);border:max(1px,.105em) solid #653b20;box-shadow:inset 0 .09em #fff8ce,inset 0 -.11em #c69b5c,0 .13em #694528;text-shadow:0 .06em #ffe8af}
+.sand-controls button{display:flex;gap:.32em;align-items:center;justify-content:center;font-size:max(1.19em,11px);padding:.41em .78em;border-radius:.5em .29em .48em .38em;color:#68381c;background:linear-gradient(175deg,#fff2bd,#f2d496);border:max(1px,.105em) solid #653b20;box-shadow:inset 0 .09em #fff8ce,inset 0 -.11em #c69b5c,0 .13em #694528;text-shadow:0 .06em #ffe8af}
 .sand-controls button:nth-child(odd){transform:rotate(-1deg)}
 .sand-controls button[aria-pressed=true]{background:var(--wood);color:#fff9d5;text-shadow:.05em .1em #683616;box-shadow:inset 0 .07em #ffc991,inset 0 -.12em #995332,0 .13em #694528}
 .sand-controls span{margin-left:.3em;font-weight:900;font-size:max(1.1em,11px);color:#70401c;text-shadow:0 .09em #fff6d3}
 .is-battle .toast{left:43%;max-width:38%;font-size:max(12px,min(1.2vw,2.2vh));bottom:3.2%;line-height:1.25;background:none;border:0;box-shadow:none;color:#67391f;text-shadow:0 .1em #fff0b5;-webkit-text-stroke:.28em #fff9d9;paint-order:stroke fill;font-weight:950;padding:0}
-.pause-access{display:flex;gap:.55em;justify-content:center;margin:.3em auto .4em;font-size:.86em}
-.pause-access button{font-size:1em}
 @media(max-width:920px) and (orientation:landscape){
   .sand-controls{left:2.4em;bottom:1.52em}
   .sand-controls button{padding:.38em .64em}

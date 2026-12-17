@@ -1,0 +1,74 @@
+/* The level selector is a single painting, with no screen border. */
+.modal-backdrop:has(.atlas){padding:0;background:#e1e6d3;backdrop-filter:none}
+.modal.atlas{
+  width:100%;height:100%;max-height:100%;padding:0;border:0;background:none;box-shadow:none;
+  border-radius:0;overflow:hidden;animation:none;color:#34443c;isolation:isolate;
+  font-family:var(--lettering);font-size:clamp(12px,min(1.56vw,2.75vh),34px)
+}
+.atlas .atlas-sand{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.modal.atlas header{position:absolute;inset:0 0 auto;height:18%;padding:0;pointer-events:none;z-index:3;isolation:auto}
+.modal.atlas header h2{
+  position:absolute;left:71%;top:54%;color:#333e34;transform:translate(-50%,-50%) rotate(-1.8deg);
+  font:700 min(6vw,10.6vh)/1 var(--lettering);white-space:nowrap;letter-spacing:.2em;
+  text-shadow:none;-webkit-text-stroke:0;mix-blend-mode:multiply;opacity:.93
+}
+.modal.atlas header .icon-button,.map-saves button,.atlas-start,.atlas-turn button{display:flex;align-items:center;justify-content:center;background:none;color:inherit;padding:.22em;border:0;border-radius:0;box-shadow:none}
+.modal.atlas header .icon-button{
+  left:1.4%;right:auto;top:13%;width:auto;height:auto;gap:.12em;pointer-events:auto;
+  font:700 1.34em/1 var(--lettering);text-shadow:0 0 .11em #faf5df,0 0 .22em #fffefa;transform:rotate(-4deg)
+}
+.atlas button svg.ink-paddle{width:1.62em;height:auto;overflow:visible;filter:drop-shadow(.06em .09em .02em #40312835)}
+.atlas .ink-paddle.reverse{transform:scaleX(-1)}
+.atlas .modal-content{padding:0;gap:0;width:100%;height:100%;overflow:hidden}
+.atlas .level-strip{
+  position:absolute;inset:14.8% 4.6% 22.5%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));row-gap:4%;animation:land-on-sand .35s ease-out;touch-action:pan-y
+}
+@keyframes land-on-sand{from{opacity:0;transform:translateY(-1.4em)}70%{transform:translateY(.26em)}}
+.atlas .level-node{width:100%;height:100%;min-width:0;min-height:0;cursor:pointer;transition:transform .18s ease}
+.atlas .level-node:hover{filter:none;transform:translateY(-1.2%)}
+.atlas .level-node:focus-visible{outline:.12em dashed #783f29;outline-offset:-.12em;border-radius:40%}
+.atlas-turn{display:flex;align-items:center;justify-content:center;gap:.45em;white-space:nowrap;font-size:1.18em;font-weight:bold}
+.atlas-turn button{position:absolute;top:42%;font-size:1.2em;left:.45%;padding:.7em .16em}
+.atlas-turn button:last-child{left:auto;right:.45%}
+.atlas-turn button:disabled{opacity:.35;filter:grayscale(.6)}
+.atlas-turn span{position:absolute;left:50%;transform:translateX(-50%);bottom:1.95%;letter-spacing:.02em;opacity:.78;font-size:.86em}
+.atlas-notes{position:absolute;bottom:7.45%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-weight:bold}
+.atlas-notes h3{font:700 1.54em/1.35 var(--lettering);letter-spacing:.04em}
+.atlas-notes div{font-size:1em;line-height:1.58;color:#5a5040}
+.atlas .atlas-start{position:absolute;bottom:8.4%;right:17.7%;font:700 1.49em/1.15 var(--lettering);gap:.2em;color:#963b28;transform:rotate(-3deg);text-shadow:0 .05em .03em #fff9e0,0 0 .15em #fff3d5}
+.atlas-start:disabled{color:#6e6352;font-size:1.22em;transform:none}
+.atlas-start:not(:disabled):hover,.atlas-turn button:not(:disabled):hover,.atlas header .icon-button:hover{filter:none;scale:1.08}
+ .atlas .map-saves{display:flex;flex-direction:column;gap:.12em;align-items:center;position:absolute;left:14.6%;bottom:8.3%;font-weight:700;font-size:1em;line-height:1.4;transform:rotate(-1deg)}
+.map-saves button{padding:.06em .1em;border-bottom:.08em solid currentColor;line-height:1.4;color:#94412b;transform:rotate(-1deg)}
+@media(max-aspect-ratio:7/5){
+  .modal.atlas{font-size:1.9vw}
+  .atlas .level-strip{inset:17% 4.5% 22%;row-gap:1%}
+   .atlas .map-saves{left:11.5%;bottom:9.4%;font-size:.88em}
+  .atlas .atlas-start{right:16%;font-size:1.35em}
+ .atlas-notes{font-size:.9em}
+}
+@media(max-aspect-ratio:1/1){
+  .modal.atlas{font-size:clamp(13px,min(3.05vw,1.95vh),23px)}
+  .modal.atlas header{height:12%}
+  .modal.atlas header h2{left:64%;font-size:min(8vw,6vh);letter-spacing:.12em}
+  .modal.atlas header .icon-button{top:20%;left:2%}
+  .atlas .level-strip{inset:11.5% 13% 18.8%;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(5,minmax(0,1fr));column-gap:3%;row-gap:0}
+  .atlas-turn button{font-size:1.45em}
+  .atlas-turn span{bottom:1%;left:50%;transform:translateX(-50%)}
+  .atlas .map-saves{left:7%;bottom:3.8%;font-size:1em;text-shadow:0 0 .2em #fff4dc,0 0 .15em #fff4dc,0 0 .16em #fff4dc}
+  .atlas .atlas-start{right:6%;bottom:4.3%;font-size:1.32em;text-shadow:0 0 .2em #fff4dc,0 0 .15em #fff4dc,0 0 .19em #fff4dc}
+  .atlas .atlas-start:disabled{font-size:1.15em}
+  .atlas-notes{bottom:10.5%;font-size:1em}
+  .atlas-notes h3{font-size:1.38em}
+  .atlas-notes div{font-size:1.04em}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .modal.atlas{font-size:clamp(10px,2.95vh,15px)}
+ .atlas .atlas-start{right:17.8%}
+ .atlas .map-saves{left:13%;bottom:9%;font-size:1em}
+}
+@media(min-aspect-ratio:2/1){
+ .atlas .level-strip{left:8.3%;right:8.3%}
+ .atlas-turn button,.atlas-turn button:last-child{font-size:1.45em;padding:.8em}
+}

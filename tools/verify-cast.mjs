@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {seedCompletedStory} from './roster-fixture.mjs'
 const url=process.argv[2]??new URL('../比奇堡保卫战.html',import.meta.url).href
 const out=fileURLToPath(new URL('../.trae/screenshots/cast/',import.meta.url))
 await mkdir(out,{recursive:true})
@@ -18,10 +19,13 @@ try{
   const save=async (name,ms=300)=>{
     await page.mouse.move(1,1)
     await page.waitForTimeout(ms)
+    await page.locator('.sea-change.sweep').waitFor({state:'hidden'})
     await page.screenshot({path:join(out,name+'.png')})
   }
+  await seedCompletedStory(page)
   await page.goto(url)
   await click('角色图鉴')
+  await save('gallery')
   async function roster(side,count) {
     const names=await page.locator('.almanac-card h3').allTextContents()
     assert.equal(new Set(names).size,count)

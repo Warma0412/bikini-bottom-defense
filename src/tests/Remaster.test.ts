@@ -4,7 +4,7 @@ import { DEFENDERS, DEFENDER_MAP, ENEMY_MAP, CHALLENGE_LEVEL, LEVELS, RESIDENT_S
 import { CombatEffects } from '../campaign/effects'
 import { Point } from '../campaign/point'
 import { Board } from '../flat/board'
-import { BREAKFAST, TIDELINE } from '../flat/shore'
+import { cardCost, MARKET } from '../flat/shore'
 
 vi.mock('../game/audio', () => ({ GameAudio: class { play() {} setMuted() {} } }))
 
@@ -32,6 +32,14 @@ function createGame(getContext: (kind: string) => unknown = kind => kind === '2d
   } as unknown as HTMLCanvasElement
   game = new BeachGame(canvas, () => {})
   return game
+}
+
+function withProgress(wins=LEVELS.length) {
+  saved.set('bikini-defense-save', JSON.stringify({
+    highestUnlockedLevel: Math.min(wins+1,LEVELS.length),
+    completedLevels: LEVELS.slice(0,wins).map(l=>l.id),
+  }))
+  return createGame()
 }
 
 function selectSquad(engine: BeachGame, ids = chooseLoadout(DEFENDERS.map(d => d.id))) {
@@ -66,8 +74,8 @@ describe('Board signals', () => {
 })
 
 describe('Hand-drawn battle invariants', () => {
-  it('offers all challenge residents, carries six per battle and isolates adventure progress', () => {
-    const engine = createGame(), before = engine.getSave()
+  it('offers all residents after completing the campaign and isolates free play from adventure progress', () => {
+    const engine = withProgress(), before = engine.getSave(), original = new Map(saved)
     engine.startFree(CHALLENGE_LEVEL)
     expect(engine.getSnapshot().phase).toBe('loadout')
     expect(engine.getSnapshot().eligibleResidents).toHaveLength(24)
@@ -84,7 +92,7 @@ describe('Hand-drawn battle invariants', () => {
     }
     expect(engine.getSnapshot().selectedDefenderId).toBe('')
     expect(engine.getSave()).toEqual(before)
-    expect(saved.size).toBe(0)
+    expect(saved).toEqual(original)
     engine.restart()
     expect(engine.getSnapshot().mode).toBe('challenge')
     expect(engine.getDiagnostics().residents).toHaveLength(0)
@@ -93,7 +101,7 @@ describe('Hand-drawn battle invariants', () => {
   it('rejects locked levels, invalid identifiers and closed lanes', () => {
     const engine = createGame()
     engine.startLevel(0)
-    engine.startLevel(15)
+    engine.startLevel(LEVELS.length)
     engine.startLevel(1.5)
     expect(engine.getSnapshot().phase).toBe('campaign')
     engine.startLevel(1)
@@ -110,7 +118,7 @@ describe('Hand-drawn battle invariants', () => {
   })
 
   it('resource producers never shoot and local attackers cannot hit distant targets', () => {
-    const engine = createGame()
+    const engine = withProgress()
     selectSquad(engine, ['krabs', 'gary', 'grill'])
     for (const [id, row] of [['krabs', 0], ['gary', 1], ['grill', 2]] as const) {
       engine.selectDefender(id)
@@ -124,7 +132,7 @@ describe('Hand-drawn battle invariants', () => {
   })
 
   it('chain attacks reach an adjacent row even when the source row is empty', () => {
-    const engine = createGame()
+    const engine = withProgress()
     selectSquad(engine, ['jellyfish'])
     engine.selectDefender('jellyfish')
     engine['placeSelected'](2, 6)
@@ -140,7 +148,8 @@ describe('Hand-drawn battle invariants', () => {
     engine.selectDefender('spongebob')
     engine['placeSelected'](2, 5)
     engine['spawnEnemy']('anchovy', 2)
-    for (let i = 0; i < 240; i++) {
+    const seconds = DEFENDER_MAP.spongebob.interval * 4 + 1
+    for (let i = 0; i < seconds * 45; i++) {
       engine['updateDefenders'](1 / 45)
       engine['updateProjectiles'](1 / 45)
     }
@@ -156,7 +165,7 @@ describe('Hand-drawn battle invariants', () => {
     engine.startLevel(1)
     engine['finish'](true)
     expect(engine.getSave().highestUnlockedLevel).toBe(2)
-    expect(engine.getSave().unlockedDefenders).toEqual(['spongebob', 'spongebob_chef', 'krabs'])
+    expect(engine.getSave().unlockedDefenders).toEqual(['spongebob', 'krabs', 'patrick'])
     engine.startLevel(1)
     engine['finish'](true)
     expect(engine.getSave().completedLevels).toEqual([1])
@@ -168,7 +177,7 @@ describe('Hand-drawn battle invariants', () => {
 describe('Character skills and counterplay', () => {
   // Exercise the game dispatcher and damage resolution, including lane and shield checks.
   function battle(...ids:string[]) {
-    const e=createGame()
+    const e=withProgress()
     selectSquad(e,ids)
     function place(kind:string,row:number,col:number) {
       const before=e['defenders'].length
@@ -185,6 +194,96 @@ describe('Character skills and counterplay', () => {
     }
     return {e,place,spawn}
   }
+
+  it('distinguishes the net’s two priority catches from the jellyfish’s four slowing arcs', () => {
+    const {e,place,spawn} = battle('spongebob_jelly', 'jellyfish')
+    place('spongebob_jelly', 0, 1)
+    place('jellyfish', 4, 1)
+    const ground = spawn('anchovy', 0, 2)
+    const sky = [spawn('wild_jelly', 0, 4), spawn('dirty_bubble_air', 1, 5)]
+    const chain = [spawn('anchovy', 3, 2), spawn('wild_jelly', 4, 3), spawn('anchovy', 4, 4), spawn('dirty_bubble_air', 3, 5)]
+    e['updateDefenders'](1)
+    expect(ground.health).toBe(ground.maxHealth)
+    for (const enemy of sky) {
+      expect(enemy.stunUntil).toBeCloseTo(1.2)
+      expect(enemy.slowUntil).toBe(0)
+    }
+    for (const enemy of chain) {
+      expect(enemy.stunUntil).toBe(0)
+      expect(enemy.slowUntil).toBeCloseTo(1.5)
+    }
+  })
+
+  it('conducts the whole lane and advances nearby attacks once per note, while Pearl hits five', () => {
+    const {e,place,spawn} = battle('pearl', 'squidward_conductor', 'spongebob', 'sandy')
+    place('pearl', 1, 1)
+    place('squidward_conductor', 2, 1)
+    const ally = place('spongebob', 2, 0)
+    const other = place('sandy', 0, 0)
+    const line = (row: number) => Array.from({length: 6}, (_, i) => spawn('anchovy', row, 3 + i))
+    const pop = line(1), classical = line(2)
+    ally.attackClock = other.attackClock = 2
+    e['updateDefenders'](1)
+    for (let tick = 0; tick < 120; tick++) e['updateProjectiles'](1 / 45)
+    expect(pop.filter(f => f.health < f.maxHealth)).toHaveLength(5)
+    expect(classical.filter(f => f.health < f.maxHealth)).toHaveLength(6)
+    expect(ally.attackClock).toBeCloseTo(.4)
+    expect(other.attackClock).toBeCloseTo(1)
+  })
+
+  it('separates a long push from a shorter lasso stun and interrupts a charge', () => {
+    const {e,place,spawn} = battle('puff', 'sandy_lasso')
+    place('puff', 1, 1)
+    place('sandy_lasso', 2, 1)
+    const bike = spawn('dennis_bike', 1, 4)
+    const bubble = spawn('dirty_bubble', 2, 4)
+    e['updateDefenders'](2)
+    for (let tick = 0; tick < 90; tick++) e['updateProjectiles'](1 / 45)
+    expect(bike.position.x).toBeCloseTo(cellWorld(1, 4.8).x)
+    expect(bubble.position.x).toBeCloseTo(cellWorld(2, 4.5).x)
+    expect([bike.charged, bubble.charged]).toEqual([true, true])
+    expect([bike.stunUntil, bubble.stunUntil]).toEqual([0, .6])
+  })
+
+  it('holds the attack timer during a stun and resumes the remaining windup', () => {
+    const {e,place,spawn}=battle('patrick')
+    const guard=place('patrick',2,3)
+    const fish=spawn('anchovy',2,3,.3)
+    fish.attackClock=.4
+    fish.stunUntil=.7
+    e['updateEnemies'](.6)
+    expect(fish.attackClock).toBe(.4)
+    e['elapsed']=.71
+    e['updateEnemies'](.3)
+    expect(guard.health).toBe(guard.maxHealth)
+    e['updateEnemies'](.11)
+    expect(guard.health).toBe(guard.maxHealth-ENEMY_MAP.anchovy.damage)
+  })
+
+  it('resists repeated pushes on heavy armour and shortens freezes on the saucer', () => {
+    const {e,place,spawn}=battle('puff')
+    place('puff',2,0)
+    const robot=spawn('sponge_robot',2,3)
+    const boss=spawn('plankton_scout',2,4)
+    e['updateDefenders'](2)
+    for(let tick=0;tick<90;tick++)e['updateProjectiles'](1/45)
+    expect(robot.position.x).toBeCloseTo(cellWorld(2,3.4).x)
+    expect(boss.position.x).toBeCloseTo(cellWorld(2,4.12).x)
+    e['freezeEnemy'](boss)
+    expect(boss.frozenUntil).toBeCloseTo(.48)
+  })
+
+  it.each(['spongebob_frost','sandy'])('keeps buried targets safe from %s area damage', kind => {
+    const {e,place,spawn}=battle(kind)
+    place(kind,2,1)
+    const buried=spawn('plankton',2,4)
+    const target=spawn('anchovy',2,4)
+    e['updateDefenders'](2)
+    e['updateProjectiles'](2)
+    expect(target.health).toBeLessThan(target.maxHealth)
+    expect(buried.health).toBe(buried.maxHealth)
+    expect(buried.frozenUntil).toBe(0)
+  })
 
   it('bounces snowballs off three different visible enemies, losing a quarter per hop', () => {
     const {e,place,spawn}=battle('patrick_snow')
@@ -237,7 +336,7 @@ describe('Character skills and counterplay', () => {
     e['elapsed']=2.01
     e['updateEnemies'](.1)
     expect(eel.position.x).toBeLessThan(x)
-    e['updateDefenders'](1.3)
+    e['updateDefenders'](DEFENDER_MAP.spongebob.interval)
     e['updateProjectiles'](2)
     expect(eel.health).toBe(eel.maxHealth-26-DEFENDER_MAP.spongebob.damage)
   })
@@ -426,7 +525,7 @@ describe('Character skills and counterplay', () => {
 
 describe('Sponge forms', () => {
   it('deploys five forms together with independent cooldowns, lane attacks and melee restrictions', () => {
-    const engine = createGame()
+    const engine = withProgress()
     const forms = ['spongebob', 'spongebob_frost', 'spongebob_chef', 'spongebob_jelly', 'spongebob_karate']
     engine.startFree(CHALLENGE_LEVEL)
     engine.useSquad([...forms, 'krabs'])
@@ -444,17 +543,19 @@ describe('Sponge forms', () => {
     const [target, flying, adjacent, distant] = engine['enemies']
     expect(target.health).toBe(115 - 62 - 42)
     expect(flying.shield).toBe(55 - 42)
-    expect(adjacent.health).toBe(115 - 42)
+    expect(flying.stunUntil).toBe(1.2)
+    expect(target.slowUntil).toBe(0)
+    expect(adjacent.health).toBe(115)
     expect(distant.health).toBe(115)
     expect(engine['projectiles'].map(p => p.source)).toEqual(['spongebob', 'spongebob_frost'])
     expect(engine.getSnapshot().stats.placed).toBe(5)
     engine.restart()
     expect(engine.getSnapshot().loadout).toEqual([...forms, 'krabs'])
-    expect(engine.getSnapshot().unlockedDefenders).toEqual(['spongebob', 'spongebob_chef'])
+    expect(engine.getSnapshot().unlockedDefenders).toEqual(loadSave().unlockedDefenders)
   })
 
   it('delivers real healing after a short flight, centered on the weakest nearby ally', () => {
-    const engine = createGame()
+    const engine = withProgress()
     const squad = ['spongebob_chef', 'spongebob', 'patrick', 'spongebob_frost']
     selectSquad(engine, squad)
     for (const [index, row, col] of [[0, 2, 1], [1, 1, 3], [2, 2, 4], [3, 2, 6]]) {
@@ -491,7 +592,7 @@ describe('Sponge forms', () => {
   })
 
   it('freezes only the impact zone, applies splash to shields and thaws after 1.2 seconds', () => {
-    const engine = createGame()
+    const engine = withProgress()
     selectSquad(engine, ['spongebob_frost'])
     engine.selectDefender('spongebob_frost')
     engine['placeSelected'](2, 7)
@@ -519,7 +620,7 @@ describe('Sponge forms', () => {
     expect(engine.describe().enemies.every(e => !e.stopped)).toBe(true)
   })
 
-  it('unlocks frost with Patrick once and backfills both new forms in old saves', () => {
+  it('unlocks one card per early stage and backfills missing cards once', () => {
     const engine = createGame()
     engine.startLevel(1)
     engine['finish'](true)
@@ -527,8 +628,8 @@ describe('Sponge forms', () => {
     for (let i = 0; i < 2; i++) {
       engine.startLevel(2)
       engine['finish'](true)
-      expect(engine.getSave().unlockedDefenders).toEqual(['spongebob', 'spongebob_chef', 'krabs', 'patrick', 'spongebob_frost'])
-      expect(engine.getSnapshot().unlockId).toBe(i === 0 ? 'patrick' : '')
+      expect(engine.getSave().unlockedDefenders).toEqual(['spongebob', 'krabs', 'patrick', 'squidward'])
+      expect(engine.getSnapshot().unlockId).toBe(i === 0 ? 'squidward' : '')
       expect(loadSave()).toEqual(engine.getSave())
     }
     const oldSave = { ...engine.getSave(), unlockedDefenders: ['spongebob', 'krabs', 'patrick'] }
@@ -551,7 +652,7 @@ describe('Squad selection and relocation', () => {
   })
 
   it('holds battle until selection is confirmed and blocks bench residents', () => {
-    const engine = createGame()
+    const engine = withProgress()
     engine.startFree(CHALLENGE_LEVEL)
     expect(engine.getSnapshot().loadout).toEqual([])
     const original = chooseLoadout(DEFENDERS.map(d => d.id))
@@ -685,62 +786,79 @@ describe('Hand-drawn board interactions', () => {
     engine.returnToCampaign()
     selectSquad(engine, ['spongebob'])
     engine.advanceTime(1000)
-    engine.startShore()
+    engine.startFree(MARKET)
+    engine.useSquad(['krabs','spongebob'])
+    engine.confirmLoadout()
     engine.advanceTime(2300)
     expect(contexts).toEqual(new Set(['2d']))
     expect(Board.prototype.draw).toHaveBeenCalledTimes(3)
   })
 
-  it('collects a burger on tap and removes a pre-placed resident without giving a refund', () => {
+  it('collects a burger on tap and removes a player deployment without a refund in free play', () => {
     const engine = createGame()
-    engine.startShore()
+    engine.startFree(MARKET)
+    engine.useSquad(['spongebob'])
+    engine.confirmLoadout()
     engine.takeOver()
+    const cell = engine.getDiagnostics().cells.find(c => c.row === 1 && c.col === 1)!
+    engine.selectDefender('spongebob')
+    engine['onClick']({clientX: cell.x, clientY: cell.y} as MouseEvent)
+    expect(engine.getDiagnostics().residents).toHaveLength(1)
+    const balance=MARKET.initialResources-cardCost(MARKET.id,'spongebob')
+    engine.advanceTime(5100)
     const [burger] = engine.getDiagnostics().resources
     const pointer = {clientX: burger.x, clientY: burger.y}
     engine['onMove'](pointer as PointerEvent)
     expect(engine.getDiagnostics().resources).toHaveLength(1)
     engine['onClick'](pointer as MouseEvent)
-    expect(engine.getSnapshot().resources).toBe(TIDELINE.initialResources + 25)
+    expect(engine.getSnapshot().resources).toBe(balance + 25)
     expect(engine.getDiagnostics().resources).toHaveLength(0)
-    const cell = engine.getDiagnostics().cells.find(c => c.row === 1 && c.col === 1)!
     engine.toggleRetire()
     engine['onClick']({clientX: cell.x, clientY: cell.y} as MouseEvent)
-    expect(engine.getDiagnostics().residents).toHaveLength(24)
-    expect(engine.getSnapshot().resources).toBe(TIDELINE.initialResources + 25)
+    expect(engine.getDiagnostics().residents).toHaveLength(0)
+    expect(engine.getSnapshot().resources).toBe(balance + 25)
   })
 
-  it('retains the mid-wave layout through the opening and while an overlay is open', () => {
-    const engine = createGame()
-    engine.startShore()
+  it('starts the selected reef empty, freezes a live wave and restores the same draft on restart', () => {
+    const engine = withProgress()
+    const squad=['grill','spongebob','patrick','squidward']
+    engine.startFree(MARKET)
+    engine.useSquad(squad)
+    engine.confirmLoadout()
     const start = engine.describe()
     expect(start).toMatchObject({
-      mode: 'playing', art: 'hand-drawn', level: TIDELINE.name, resources: TIDELINE.initialResources,
+      mode: 'playing', art: 'hand-drawn', level: MARKET.name, resources: MARKET.initialResources,
       elapsed: 0, waiting: true, intro: 2.2, kills: 0,
     })
-    expect(start.cards.map(c => c.id)).toEqual(BREAKFAST)
-    expect(start.residents).toHaveLength(25)
-    expect(start.enemies).toHaveLength(3)
-    expect(start.shots).toHaveLength(3)
-    expect(start.burgers).toHaveLength(1)
+    expect(start.cards.map(c => c.id)).toEqual(squad)
+    expect(start.residents).toHaveLength(0)
+    expect(start.enemies).toHaveLength(0)
+    expect(start.shots).toHaveLength(0)
+    expect(start.burgers).toHaveLength(0)
     engine.advanceTime(1100)
     expect(engine.describe()).toMatchObject({
       waiting: true, intro: 1.1, elapsed: 0, residents: start.residents, enemies: start.enemies, shots: start.shots,
     })
     engine.advanceTime(1100)
     expect(engine.describe()).toMatchObject({waiting: false, intro: 0, elapsed: 0})
+    engine.selectDefender('spongebob')
+    engine['placeSelected'](2, 1)
+    engine.advanceTime(14500)
     engine.setOverlayOpen(true)
     const frozen = engine.describe()
+    expect(frozen.residents).toHaveLength(1)
+    expect(frozen.enemies.length).toBeGreaterThan(0)
     engine.advanceTime(5000)
     expect(engine.describe()).toEqual(frozen)
     engine.setOverlayOpen(false)
     engine.advanceTime(500)
-    expect(engine.getSnapshot().elapsed).toBeCloseTo(.5)
+    expect(engine.getSnapshot().elapsed).toBeCloseTo(15)
     engine.restart()
     expect(engine.describe()).toEqual(start)
   })
 
   it('projects all 45 cells to their lanes and places residents in adjacent rows', () => {
-    const engine = createGame()
+    const engine = withProgress()
     selectSquad(engine, ['spongebob_chef', 'spongebob_jelly', 'spongebob'])
     const {cells} = engine.getDiagnostics()
     expect(cells).toHaveLength(45)
@@ -769,7 +887,7 @@ describe('Hand-drawn board interactions', () => {
     engine['placeSelected'](2, 2)
     engine['spawnEnemy']('anchovy', 2)
     expect(engine.getDiagnostics().enemies[0].x).toBe(ENEMY_SPAWN_X)
-    engine['updateDefenders'](0.5)
+    engine['updateDefenders'](engine['defenders'][0].attackClock)
     const d = engine['defenders'][0], shot = engine['projectiles'][0]
     expect(shot.row).toBe(d.row)
     expect(shot.position.x).toBeGreaterThan(d.position.x)
@@ -817,7 +935,7 @@ describe('Campaign compatibility', () => {
   })
 
   it('keeps only one final boss per boss battle', () => {
-    for (const level of [LEVELS[14], CHALLENGE_LEVEL]) {
+    for (const level of [LEVELS.at(-1)!, CHALLENGE_LEVEL]) {
       const wave = buildWave(level)
       expect(wave.filter(e => e.kind === 'plankton_scout')).toHaveLength(1)
       expect(wave.at(-1)?.kind).toBe('plankton_scout')
@@ -835,7 +953,42 @@ describe('Campaign compatibility', () => {
     expect(loadSave().completedLevels).toEqual([])
   })
 
-  it('imports old ally slots separately from foes without losing progress', () => {
+  it('keeps old victories but grants only new campaign rewards, independently of slot two', () => {
+    const primary = {
+      highestUnlockedLevel: 15,
+      completedLevels: Array.from({length: 15}, (_, i) => i + 1),
+      unlockedDefenders: ['spongebob', 'spongebob_chef', 'squidward_conductor'],
+      seenEnemies: ['plankton_scout'],
+    }
+    saved.set(legacyKey, JSON.stringify(primary))
+    const engine = createGame()
+    const imported = engine.getSave()
+    expect(imported.highestUnlockedLevel).toBe(16)
+    expect(imported.completedLevels).toEqual(primary.completedLevels)
+    expect(imported.unlockedDefenders).toEqual(expect.arrayContaining(['krabs','patrick','sandy','spongebob_chef']))
+    expect(imported.unlockedDefenders).not.toContain('squidward_conductor')
+    engine.switchStory()
+    expect(engine.storySlot).toBe(2)
+    expect(engine.getSave().unlockedDefenders).toEqual(['spongebob', 'krabs'])
+    expect(engine.getSave().seenEnemies).toEqual([])
+    engine.startLevel(1)
+    engine.switchStory()
+    expect(engine.storySlot).toBe(2)
+    engine['finish'](true)
+    engine.returnToCampaign()
+    engine.switchStory()
+    expect(engine.storySlot).toBe(1)
+    expect(engine.getSave()).toEqual(imported)
+    expect(loadSave('bikini-defense-save-2').completedLevels).toEqual([1])
+    expect(JSON.parse(saved.get(legacyKey)!)).toEqual(primary)
+  })
+
+  it('starts untouched 2.0 profiles with the shooter and burger producer', () => {
+    saved.set('bikini-defense-save', JSON.stringify({ highestUnlockedLevel: 1, unlockedDefenders: ['spongebob', 'spongebob_chef'] }))
+    expect(loadSave().unlockedDefenders).toEqual(['spongebob', 'krabs'])
+  })
+
+  it('translates old opponent names but does not turn legacy card aliases into rewards', () => {
     saved.set(legacyKey,JSON.stringify({
       highestUnlockedLevel:11, completedLevels:[2,6,9],
       unlockedDefenders:['karen','gary','clam','patrick_snow','ray','urchin','drummer','lantern'],
@@ -844,28 +997,92 @@ describe('Campaign compatibility', () => {
     const save=loadSave()
     expect(save.highestUnlockedLevel).toBe(11)
     expect(save.completedLevels).toEqual([2,6,9])
-    expect(save.unlockedDefenders).toEqual(expect.arrayContaining(['sandy_lab','patrick_snow','patrick_band','sandy_karate','krabs_coin']))
+    expect(save.unlockedDefenders).toEqual(['spongebob','krabs','squidward','spongebob_jelly'])
     expect(save.unlockedDefenders).not.toContain('karen_mobile')
     expect(save.seenEnemies).toEqual(['sponge_robot','plankton_scout','karen_mobile','plankton','man_ray'])
-    expect(save.unlockedDefenders.filter(id=>id==='patrick_snow')).toHaveLength(1)
+    expect(save.unlockedDefenders).not.toContain('patrick_snow')
     expect(writeSave(save)).toBe(true)
     expect(loadSave()).toEqual(save)
   })
 
   it('sanitizes old or malformed data and tolerates unavailable storage', () => {
     saved.set('bikini-defense-save', JSON.stringify({ highestUnlockedLevel: 3.4, completedLevels: [1, 1, 22, '2'], unlockedDefenders: ['krabs', 'unknown'], seenEnemies: [null, 'anchovy'] }))
-    expect(loadSave()).toEqual({ highestUnlockedLevel: 3, completedLevels: [1], unlockedDefenders: ['spongebob', 'spongebob_chef', 'krabs', 'spongebob_frost'], seenEnemies: ['anchovy'] })
+    expect(loadSave()).toEqual({ highestUnlockedLevel: 3, completedLevels: [1], unlockedDefenders: ['spongebob', 'krabs', 'patrick'], seenEnemies: ['anchovy'] })
     vi.stubGlobal('localStorage', { getItem() { throw new Error('unavailable') }, setItem() { throw new Error('full') } })
     expect(writeSave(loadSave())).toBe(false)
     expect(loadSave().highestUnlockedLevel).toBe(1)
   })
 })
 
+describe('Recruitment across modes',()=>{
+  it('rebuilds every reward boundary, even if a legacy profile claims to own all cards',()=>{
+    const all = DEFENDERS.map(d=>d.id)
+    const earned = ['spongebob','krabs']
+    for(const level of LEVELS){
+      saved.set('bikini-defense-save',JSON.stringify({
+        highestUnlockedLevel:level.id, completedLevels:LEVELS.slice(0,level.id-1).map(l=>l.id),unlockedDefenders:all,
+      }))
+      expect(loadSave().unlockedDefenders).toEqual(earned)
+      if(level.rewardDefender)earned.push(level.rewardDefender)
+    }
+    expect(new Set(earned)).toEqual(new Set(all))
+  })
+
+  it('requires an actual stage 25 victory and rejects frost across every selection path until then',()=>{
+    const engine=withProgress(24)
+    const frost='spongebob_frost'
+    engine.startFree(CHALLENGE_LEVEL)
+    engine.toggleLoadout(frost)
+    engine.useSquad(['spongebob',frost])
+    engine.confirmLoadout()
+    expect(engine.getSnapshot()).toMatchObject({phase:'loadout',loadout:[]})
+    engine.startLevel(25)
+    engine.useSquad(['spongebob'])
+    engine.confirmLoadout()
+    engine['finish'](false)
+    expect(engine.getSave().unlockedDefenders).not.toContain(frost)
+    engine.restart()
+    engine['finish'](true)
+    expect(engine.getSnapshot().unlockId).toBe(frost)
+    expect(loadSave().unlockedDefenders).toContain(frost)
+    engine.startFree(CHALLENGE_LEVEL)
+    engine.useSquad([frost])
+    engine.confirmLoadout()
+    expect(engine.getSnapshot().loadout).toEqual([frost])
+    engine.returnToCampaign()
+    engine.switchStory()
+    engine.startFree(CHALLENGE_LEVEL)
+    engine.toggleLoadout(frost)
+    expect(engine.getSnapshot()).toMatchObject({loadout:[],eligibleResidents:['spongebob','krabs']})
+  })
+
+  it.each([0,1,2,16,17])('allows only earned cards in free play and its re-draft after %i wins',wins=>{
+    const engine=withProgress(wins)
+    const before=engine.getSave()
+    engine.startFree(MARKET)
+    for (const id of ['spongebob','krabs','grill','squidward','patrick']) engine.toggleLoadout(id)
+    engine.confirmLoadout()
+    const start=engine.describe()
+    expect(start.mode).toBe('playing')
+    expect(start.residents).toHaveLength(0)
+    expect(start.cards.every(({id})=>before.unlockedDefenders.includes(id))).toBe(true)
+    expect(start.cards.some(c=>c.id==='grill')).toBe(wins>=17)
+    expect(start.cards.some(c=>c.id==='squidward')).toBe(wins>=2)
+    expect(start.cards.some(c=>c.id==='patrick')).toBe(wins>=1)
+    engine.restart()
+    engine.changeLoadout()
+    expect(engine.getSnapshot().loadout).toEqual(start.cards.map(c=>c.id))
+    expect(engine.getSave()).toEqual(before)
+  })
+})
+
 it('plays every adventure stage from a fresh in-memory save through game controls', () => {
   const e = createGame()
   expect(e.getSave().completedLevels).toEqual([])
+  const arrivals = vi.spyOn(e as unknown as { spawnEnemy(kind:string, row:number):void }, 'spawnEnemy')
   // Decide once per second from visible enemies, deployed residents and available resources.
   for (const level of LEVELS) {
+    arrivals.mockClear()
     e.startLevel(level.id)
     const before = e.getSnapshot()
     if (before.phase === 'loadout') {
@@ -896,7 +1113,7 @@ it('plays every adventure stage from a fresh in-memory save through game control
       const can = id => snap.loadout.includes(id) && snap.cooldowns[id]===0 && snap.resources >= DEFENDER_MAP[id].cost
       const choices: Array<{ id: string; row: number; col: number }> = []
       const option=(id,row,col)=>{if(row!==undefined && can(id) && !at(row,col)) choices.push({id,row,col})}
-      if (level.id===15) {
+      if (level.special === 'boss') {
         const armored = lanes.find(row=>wave.some(x=>x.row===row && x.health+x.shield>210 && x.x<7.3 && !['wild_jelly','dirty_bubble_air','man_ray'].includes(x.id)) && !at(row,5))
         option('spongebob_karate',armored,5)
         if (wave.length>=2 && !board.some(d=>d.id==='spongebob_jelly')) {
@@ -930,11 +1147,19 @@ it('plays every adventure stage from a fresh in-memory save through game control
     const end=e.getSnapshot()
     expect(end.phase, level.name).toBe('victory')
     const splitters = buildWave(level).filter(event=>event.kind==='plankton_family').length
-    expect(end.stats.defeated,level.name).toBe(level.enemyCount+2*splitters)
+    // The rescue vehicle removes a family intact. Only families defeated
+    // by attacks split, so count the actual children in addition to the wave.
+    const children = arrivals.mock.calls.filter(([id])=>id==='plankton_cousin').length
+    expect(children%2).toBe(0)
+    expect(children).toBeLessThanOrEqual(2*splitters)
+    expect(end.stats.defeated,level.name).toBe(level.enemyCount+children)
     expect(end.completedLevels).toEqual(LEVELS.slice(0,level.id).map(l=>l.id))
     expect(loadSave()).toEqual(e.getSave())
-    expect(end.unlockedDefenders).toContain(level.rewardDefender)
-    if (level.bonusDefender) expect(end.unlockedDefenders).toContain(level.bonusDefender)
+    expect(end.unlockId).toBe(level.rewardDefender)
+    const gained = level.rewardDefender ? [level.rewardDefender] : []
+    expect(end.unlockedDefenders).toEqual([...before.unlockedDefenders, ...gained])
   }
   expect(e.getSave().unlockedDefenders).toHaveLength(24)
-})
+  expect(e.getSave().seenEnemies).toHaveLength(18)
+  expect(e.getSave().highestUnlockedLevel).toBe(LEVELS.length)
+}, 20000)

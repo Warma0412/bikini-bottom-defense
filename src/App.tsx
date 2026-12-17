@@ -1,13 +1,20 @@
+import { newcomers, readLog } from './campaign/log'
+import { Atlas } from './flat/Atlas'
+import { NewPartner, Postcard } from './flat/Storybook'
+import { OrderPad, Paddle, TurnSpatula } from './flat/Ocean'
+import { SeaChange } from './flat/SeaChange'
 import { Closeup } from './flat/Closeup'
 import { Draft } from './flat/Draft'
 import { Landing,Opening } from './flat/Landing'
 import { Painted } from './flat/Desk'
-import { TIDELINE, cardCost } from './flat/shore'
+import { adviceFor } from './flat/shore'
+import { Album, Invitation } from './flat/Collection'
+import { collectionFor, type Shelf } from './campaign/collection'
 import { Battle, IconButton } from './Battle'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CircleHelp, Music, Volume2, VolumeX, BookOpen, Check, ChevronRight, Flag, HeartCrack, Home, LockKeyhole, Maximize, Move, Play, RotateCcw, Settings, Swords, Trophy, Users, X } from 'lucide-react'
-import { DEFENDERS, DEFENDER_MAP, ENEMIES, LEVELS, defaultSave } from './campaign/data'
+import { CircleHelp, Music, Volume2, VolumeX, BookOpen, ChevronRight, HeartCrack, Maximize, Move, RotateCcw, Settings, Trophy, X } from 'lucide-react'
+import { DEFENDER_MAP, LEVELS, RECRUITMENT, SPONGE_FORMS, defaultSave } from './campaign/data'
 import { BeachGame } from './campaign/BeachGame'
 import type { GameSnapshot } from './campaign/types'
 
@@ -18,7 +25,6 @@ const initial: GameSnapshot = {
 }
 
 const keys = '1234567890'.split('')
-type Gallery = 'defenders' | 'enemies'
 
 function readSetting(key:string, fallback:string) {
   try { return localStorage.getItem('bikini-'+key) ?? fallback } catch { return fallback }
@@ -28,11 +34,11 @@ export default function App() {
   const engineRef = useRef<BeachGame | null>(null)
   const [snapshot, setSnapshot] = useState(initial)
   const [ready, setReady] = useState(false)
-  const [selectedLevel, setSelectedLevel] = useState(0)
+  const [logs,setLogs] = useState(()=>[[],readLog(1),readLog(2)])
   const [mapOpen, setMapOpen] = useState(false)
   const [help, setHelp] = useState(false)
   const [settings, setSettings] = useState(false)
-  const [gallery, setGallery] = useState<Gallery | null>(null)
+  const [gallery, setGallery] = useState<Shelf | null>(null)
   const [closeup,focusOn]=useState('')
   const catalogPosition=useRef({top:0,id:''})
   const catalogGrid=useRef<HTMLDivElement>(null)
@@ -59,21 +65,34 @@ export default function App() {
   const choosing = snapshot.phase === 'loadout'
   const shore = snapshot.levelId<0
   const battleLevel = engineRef.current?.getLevel() ?? LEVELS[0]
-  const levelId = selectedLevel || snapshot.highestUnlockedLevel
-  const selected = LEVELS[Math.min(levelId, snapshot.highestUnlockedLevel) - 1]
+  const slot = engineRef.current?.storySlot ?? 1
+  const log = logs[slot]
+  const book = gallery && collectionFor(gallery,snapshot,log)
+  const nextFriend = help && RECRUITMENT.find(r=>!snapshot.unlockedDefenders.includes(r.id))
+  const chapterKey = 'stage-'+battleLevel.id
+  const briefing = snapshot.mode === 'adventure' && (choosing || (snapshot.phase==='playing' && snapshot.waiting)) &&
+    !snapshot.completedLevels.includes(battleLevel.id) && !log.includes(chapterKey)
+  const debut = briefing ? newcomers(battleLevel,log,snapshot.seenEnemies) : []
+  function readPostcard() {
+    const entries = [...log,chapterKey,...debut]
+    setLogs(logs.map((list,index)=>index===slot?entries:list))
+    try { localStorage.setItem('bikini-log-'+slot,JSON.stringify(entries)) } catch { /* session only */ }
+  }
 
   useEffect(() => {
     if (!canvasRef.current) return
     try {
       const engine = new BeachGame(canvasRef.current, setSnapshot)
       engineRef.current = engine
-      if(location.hash==='#siege') engine.startShore()
       if(location.hash==='#free') engine.startFree()
       setReady(true)
       Object.assign(window, {
         advanceTime: (ms: number) => engine.advanceTime(ms),
         render_game_to_text: () => JSON.stringify({
           ...engine.describe(),
+          screen: document.querySelector('.atlas')?'level-select':document.querySelector('.letter')?'story':engine.getSnapshot().phase,
+          menuSelection: document.querySelector('.dock [aria-current="true"]')?.textContent,
+          previewLevel: document.querySelector('.level-node[aria-pressed=true]')?.getAttribute('aria-label'),
           dialog: document.querySelector('[role=dialog]')?.getAttribute('aria-label'),
           actions: [...(document.querySelector('[role=dialog]') || document).querySelectorAll('button:not(:disabled)')].map(b => b.getAttribute('aria-label') || b.textContent)
         })
@@ -101,12 +120,15 @@ export default function App() {
       localStorage.setItem('bikini-volume',String(volume))
     } catch { /* preferences remain in memory */ }
   },[muted,music,volume])
-  useEffect(() => { engineRef.current?.setOverlayOpen(settings || !!gallery || mapOpen || help) }, [settings, gallery, mapOpen, help])
+  useLayoutEffect(() => {
+    engineRef.current?.setOverlayOpen(!!briefing || settings || !!gallery || mapOpen || help)
+  }, [settings, gallery, mapOpen, help, briefing])
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.repeat || ['INPUT', 'SELECT', 'TEXTAREA'].includes((event.target as HTMLElement)?.tagName)) return
       if (event.code === 'KeyF' && document.fullscreenEnabled) { fullScreen(); return }
       if (event.code === 'Escape') {
+        if(briefing){engineRef.current?.returnToCampaign();return}
         if(closeup){leaveCloseup();return}
         if(gallery){setGallery(null);return}
         if (mapOpen) { setMapOpen(false); return }
@@ -117,7 +139,7 @@ export default function App() {
         else engineRef.current?.clearSelection()
         return
       }
-      if (settings || gallery || help || mapOpen || choosing || campaign) return
+      if (settings || gallery || help || mapOpen || choosing || campaign || briefing) return
       if (event.code==='KeyR') engineRef.current?.toggleRetire()
       else if (event.code==='KeyM') engineRef.current?.toggleMigration()
       else if (event.code === 'Space') { event.preventDefault(); engineRef.current?.togglePause() }
@@ -129,7 +151,7 @@ export default function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [closeup,gallery, settings, campaign, choosing, help, mapOpen, snapshot.phase])
+  }, [closeup,gallery, settings, campaign, choosing, help, mapOpen, snapshot.phase, briefing])
 
   const start = (level: number) => {
     setMapOpen(false)
@@ -140,10 +162,19 @@ export default function App() {
     const promise = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
     promise?.catch(() => setScreenMessage('当前浏览器不支持全屏，仍可在窗口中继续游戏。'))
   }
-  const result = snapshot.phase === 'victory' || snapshot.phase === 'defeat'
+  const victory = snapshot.phase === 'victory'
+  const result = victory || snapshot.phase === 'defeat'
+  const finale = victory && snapshot.mode === 'adventure' && snapshot.levelId === LEVELS.length
+  const scene = mapOpen?'map':campaign?'home':briefing?'story-'+snapshot.levelId:choosing?'draft':result?'result':'board'
+  const actions = <div className="break-actions">
+    <button onClick={() => engineRef.current?.restart()}><TurnSpatula/>{result?'再次挑战':'重新开始'}</button>
+    <button onClick={() => engineRef.current?.changeLoadout()}><TurnSpatula/>重新选阵</button>
+    <button onClick={() => engineRef.current?.returnToCampaign()}><TurnSpatula/>返回主菜单</button>
+  </div>
 
   return (
     <main className={campaign ? 'app is-lobby' : 'app is-battle'}>
+      <SeaChange scene={scene}/>
       <canvas className="game-canvas flat-canvas" ref={canvasRef} aria-label="比奇堡手绘战场" aria-hidden={campaign || choosing} />
       {campaign ? (
         <>
@@ -153,60 +184,58 @@ export default function App() {
             <IconButton title="玩法说明" onClick={() => setHelp(true)}><CircleHelp /></IconButton>
             <IconButton title="设置" onClick={() => setSettings(true)}><Settings /></IconButton>
           </header>
-          {engineRef.current && <Landing game={engineRef.current} s={snapshot} start={start} map={()=>{setSelectedLevel(snapshot.highestUnlockedLevel);setMapOpen(true)}} gallery={()=>setGallery('defenders')}/>}
+          {engineRef.current && <Landing game={engineRef.current} s={snapshot} start={start} map={()=>setMapOpen(true)} gallery={()=>setGallery('defenders')}/>}
         </>
       ) : !choosing && engineRef.current ? <Battle game={engineRef.current} s={snapshot} gallery={()=>setGallery('defenders')} settings={()=>setSettings(true)} /> : null}
-      {mapOpen && campaign && <Modal title="冒险地图" onClose={() => setMapOpen(false)}>
-        <div className="map-summary"><b>菠萝屋防线</b><span><Flag size={16}/>{snapshot.completedLevels.length} / 15</span></div>
-        <div className="level-strip" aria-label="冒险关卡">
-          {LEVELS.map(level => {
-            const locked = level.id > snapshot.highestUnlockedLevel, done = snapshot.completedLevels.includes(level.id)
-            return <button key={level.id} className={'level-node '+(done?'done':'')} aria-pressed={selected.id===level.id} disabled={locked} aria-label={'第 '+level.id+' 关 '+level.name} onClick={() => setSelectedLevel(level.id)} title={level.name}>
-              <strong>{locked ? <LockKeyhole /> : String(level.id).padStart(2, '0')}</strong>{done && <Check/>}<small>{level.name}</small>
-            </button>
-          })}
-        </div>
-        <div className="stage-heading"><span>{selected.chapter} · 第 {selected.id} 关</span><h3>{selected.name}</h3><p>{selected.intro}</p></div>
-        <div className="rewards"><span>通关解锁</span>{[selected.rewardDefender,selected.bonusDefender].map(id=>id && <div key={id}><Painted id={id}/>{DEFENDER_MAP[id].name}</div>)}</div>
-        <button className="primary-button" onClick={() => start(selected.id)}><Play fill="currentColor"/>开始本关</button>
+      {mapOpen && engineRef.current && <Modal key="atlas" title="选择关卡" variant="atlas" onClose={() => setMapOpen(false)}>
+        <Atlas key={slot} s={snapshot} game={engineRef.current} start={level=>{
+          if(snapshot.phase==='paused' && snapshot.levelId===level){
+            setMapOpen(false)
+            engineRef.current?.setOverlayOpen(false)
+            engineRef.current?.togglePause()
+          } else start(level)
+        }}/>
+      </Modal>}
+      {briefing && <Modal key={'postcard-'+battleLevel.id} title={battleLevel.name} variant="letter" onClose={()=>engineRef.current?.returnToCampaign()}>
+        <Postcard level={battleLevel} ids={debut} ready={readPostcard} choosing={choosing}/>
       </Modal>}
       {help && <Modal title="玩法说明" onClose={() => setHelp(false)}>
-        <div className="lesson"><Painted id="spongebob"/><div><b>守住菠萝屋</b><p>点卡再点沙格，或直接把卡拖到沙格上。每路的单车能救场一次。用掉后再被闯入这一路，就会失守。</p></div></div>
-        <div className="lesson"><Painted id="bun"/><div><b>收集美味蟹堡</b><p>点落下的蟹堡获得 25 份补给。冒险和蟹堡狂欢节也可以用鼠标划过收集。</p></div></div>
-        <div className="lesson"><Painted id="spongebob_frost"/><div><b>五种形态可以同场</b><p>在自由对战切到「蟹堡狂欢节」，点「五形态」，就能带上泡泡射手、空手道、捕水母、大厨和冰霜形态。</p></div></div>
+        <div className="lesson"><Painted id="spongebob"/><div><b>守住菠萝屋</b><p>点选伙伴再点沙格，也可以直接拖过去。第 4 关起守五路，每路的单车能救场一次。</p></div></div>
+        <div className="lesson"><Painted id="bun"/><div><b>收集美味蟹堡</b><p>蟹老板首次出餐用 4.5 秒，之后每 10 秒送来 25 份蟹堡，点一下收取。冒险和蟹堡狂欢节还能用鼠标划过收集。</p></div></div>
+        <div className="lesson"><Painted id="krabs"/><div><b>照看受伤的伙伴</b><p>衣服破了、头上冒汗，说明伙伴受了伤。冒险里可以用迁移把他换到后排。</p></div></div>
+        {nextFriend && <div className="lesson"><Invitation stage={nextFriend.stage}/><div><b>下一位伙伴</b><p>通关第 {nextFriend.stage} 关「{LEVELS[nextFriend.stage-1].name}」就能收到新伙伴的来信。冒险中招募的伙伴也能参加自由对战。</p></div></div>}
+        {SPONGE_FORMS.every(id=>snapshot.unlockedDefenders.includes(id))&&<div className="lesson"><Painted id="spongebob_frost"/><div><b>五种形态可以同场</b><p>选阵时点「五形态」，就能让海绵宝宝的五个形态一起出战。</p></div></div>}
+        <div className="lesson"><Paddle back/><div><b>想再玩一次开头？</b><p>首页点「选择关卡」，左下角可切换存档。两份存档分别记录关卡、伙伴和登场介绍。</p></div></div>
         <div className="controls">数字键选卡 · 空格暂停 · F 全屏<br/>右键或 Esc 取消选择，按 R 或点锅铲撤回。冒险与蟹堡狂欢节可点 <Move size={16}/> 免费迁移，撤回返还半价向下取整到 25 的倍数。</div>
         <button className="primary-button" onClick={()=>setHelp(false)}>知道了</button>
       </Modal>}
       {choosing && engineRef.current && <Draft key={snapshot.levelId} s={snapshot} game={engineRef.current} gallery={()=>setGallery('defenders')}/>}
-      {snapshot.phase==='playing' && (snapshot.intro??0)>0 && engineRef.current && <Opening s={snapshot} game={engineRef.current}/>}
-      {snapshot.phase==='playing' && !snapshot.waiting && !(snapshot.levelId===1&&!snapshot.stats.placed&&!snapshot.retiring&&!snapshot.migrating) && !snapshot.toast && !settings && !gallery &&
-        (snapshot.retiring || snapshot.migrating || snapshot.selectedDefenderId || (snapshot.mode==='adventure' && snapshot.levelId===1 && !snapshot.stats.placed)) &&
-        <div className="toast instruction">{snapshot.retiring ? (shore?'点击沙格撤回居民，不返还蟹堡':'点击居民撤回，返还约一半蟹堡') : snapshot.migrating ? (snapshot.movingResidentId ? '点击空沙格迁移，右键取消' : '点击一位已上场的居民') : snapshot.selectedDefenderId ? DEFENDER_MAP[snapshot.selectedDefenderId].title+' · 点沙格放置' : '点击上方海绵宝宝，再点中央沙格'}</div>}
-      {snapshot.toast && !campaign && !choosing && !settings && !gallery && <div className="toast" role="status">{snapshot.toast}</div>}
+      {!briefing && snapshot.phase==='playing' && (snapshot.intro??0)>0 && engineRef.current && <Opening s={snapshot} game={engineRef.current}/>}
+      {snapshot.phase==='playing' && !snapshot.waiting && !snapshot.tutorial && !snapshot.toast && !settings && !gallery &&
+        (snapshot.retiring || snapshot.migrating || snapshot.selectedDefenderId) &&
+        <div className="toast instruction">{snapshot.retiring ? (shore?'点击沙格撤回居民，不返还蟹堡':'点击居民撤回，返还约一半蟹堡') : snapshot.migrating ? (snapshot.movingResidentId ? '点击空沙格迁移，右键取消' : '点击一位已上场的居民') : DEFENDER_MAP[snapshot.selectedDefenderId].title+' · 点沙格放置'}</div>}
+      {snapshot.toast && snapshot.phase==='playing' && !settings && !gallery && <div className="toast" role="status">{snapshot.toast}</div>}
       {!snapshot.storageAvailable && <div className="storage-warning">浏览器存储不可用，本次进度无法保存。</div>}
       {error && !settings && <Modal title="运行提示" onClose={() => setError('')}><p>{error}</p><button className="secondary-button" onClick={() => window.location.reload()}><RotateCcw />重新加载</button></Modal>}
-      {snapshot.phase === 'paused' && !settings && !gallery && <Modal title="稍作休息" onClose={() => engineRef.current?.togglePause()}>
+      {snapshot.phase === 'paused' && !settings && !gallery && !mapOpen && <Modal title="稍作休息" variant="break" onClose={() => engineRef.current?.togglePause()}>
+        <div className="break-status"><span>{snapshot.levelId>0?'第 '+snapshot.levelId+' 关 · ':''}{battleLevel.name}</span><i/>{snapshot.waveLabel}</div>
+        <button className="primary-button" data-default onClick={() => engineRef.current?.togglePause()}><TurnSpatula/>继续防守</button>
+        {actions}
         <div className="pause-access">
-          <button onClick={()=>setSettings(true)}><Settings/>设置</button>
+          {snapshot.mode==='adventure'&&<button onClick={()=>setMapOpen(true)}>选关</button>}
+          <button onClick={()=>setSettings(true)}>设置</button>
           <button onClick={()=>engineRef.current?.setSpeed()}>速度 {snapshot.speed}×</button>
-          <button onClick={()=>setGallery('defenders')}><BookOpen/>图鉴</button>
+          <button onClick={()=>setGallery('defenders')}>图鉴</button>
         </div>
-        <button className="primary-button" onClick={() => engineRef.current?.togglePause()}><Play />继续防守</button>
-        {shore && <button className="secondary-button" onClick={()=>snapshot.levelId===TIDELINE.id?engineRef.current?.startFree():engineRef.current?.startShore()}><Flag/>{snapshot.levelId===TIDELINE.id?'自由对战':'残局挑战'}</button>}
-        <button className="secondary-button" onClick={() => engineRef.current?.restart()}><RotateCcw />重新开始</button>
-        <button className="secondary-button" onClick={() => engineRef.current?.changeLoadout()}><Users />重新选阵</button>
-        <button className="secondary-button" onClick={() => engineRef.current?.returnToCampaign()}><Home />返回主菜单</button>
       </Modal>}
-      {result && !gallery && !settings && <Modal title={snapshot.phase === 'defeat' ? '防线失守' : snapshot.mode === 'adventure' && snapshot.levelId === LEVELS.length ? '十五关全部通关！' : '比奇堡守住了！'}>
-        <div className={`result-emblem ${snapshot.phase}`}>{snapshot.phase === 'victory' ? <Trophy /> : <HeartCrack />}</div>
-        {snapshot.unlockId && <div className="result-reward"><Painted id={snapshot.unlockId}/><div><span>新居民加入</span><h3>{DEFENDER_MAP[snapshot.unlockId].name}</h3></div></div>}
-        {snapshot.unlockId && battleLevel.bonusDefender && <div className="result-reward"><Painted id={battleLevel.bonusDefender}/><div><span>新伙伴加入</span><h3>{DEFENDER_MAP[battleLevel.bonusDefender].name}</h3></div></div>}
-        <div className="result-stats"><div><strong>{snapshot.stats.defeated}</strong><span>击退来敌</span></div><div><strong>{snapshot.stats.placed}</strong><span>居民部署</span></div><div><strong>{snapshot.stats.collected}</strong><span>蟹堡收入</span></div></div>
-        {snapshot.phase === 'victory' && snapshot.mode === 'adventure' && snapshot.levelId < 15 && <button className="primary-button" onClick={() => engineRef.current?.startLevel(snapshot.levelId + 1)}>下一关<ChevronRight /></button>}
-        <button className="secondary-button" onClick={() => engineRef.current?.restart()}><RotateCcw />再次挑战</button>
-        {shore && <button className="secondary-button" onClick={()=>snapshot.levelId===TIDELINE.id?engineRef.current?.startFree():engineRef.current?.startShore()}><Flag/>{snapshot.levelId===TIDELINE.id?'自由对战':'残局挑战'}</button>}
-        <button className="secondary-button" onClick={() => engineRef.current?.changeLoadout()}><Users />重新选阵</button>
-        <button className="secondary-button" onClick={() => engineRef.current?.returnToCampaign()}><Home />返回主菜单</button>
+      {result && !gallery && !settings && <Modal variant="result" title={snapshot.unlockId?'新伙伴加入！':!victory ? '防线失守' : finale ? '秘方保住啦！' : '比奇堡守住了！'}>
+        {snapshot.unlockId ? <NewPartner id={snapshot.unlockId}/> : <>
+          <div className={`result-emblem ${snapshot.phase}`}>{victory ? <Trophy/> : <HeartCrack/>}</div>
+          <p className="afterword">{!victory?adviceFor(battleLevel,snapshot.unlockedDefenders):finale?'海之霸的飞碟溜走了，蟹堡王又排起了长队。大家一起吃蟹堡吧！':battleLevel.name+' · 挑战成功'}</p>
+        </>}
+        <div className="result-stats"><div><strong>{snapshot.stats.defeated}</strong><span>击退对手</span></div><div><strong>{snapshot.stats.placed}</strong><span>伙伴上场</span></div><div><strong>{snapshot.stats.collected}</strong><span>收集蟹堡</span></div></div>
+        {victory && snapshot.mode === 'adventure' && !finale && <button className="primary-button" onClick={() => start(snapshot.levelId + 1)}>下一关<ChevronRight /></button>}
+        {actions}
       </Modal>}
       {settings && <Modal title="设置" onClose={() => { setScreenMessage(''); setSettings(false) }}>
         <label className="setting-row"><span>背景音乐</span><input aria-label="背景音乐" type="checkbox" checked={music} onChange={e=>setMusic(e.target.checked)}/></label>
@@ -216,37 +245,26 @@ export default function App() {
         <button className="secondary-button" onClick={fullScreen}><Maximize />切换全屏</button>
         <button className="primary-button" onClick={() => { setSettings(false); setGallery('defenders') }}><BookOpen />打开比奇堡图鉴</button>
       </Modal>}
-      {gallery && closeup && <Modal key="closeup" title="角色特写" wide onClose={closeGallery}>
-        <Closeup id={closeup} ids={(gallery==='defenders'?DEFENDERS:ENEMIES).filter(item=>campaign||snapshot.mode==='challenge'||(gallery==='defenders'?snapshot.unlockedDefenders:snapshot.seenEnemies).includes(item.id)).map(item=>item.id)} level={snapshot.levelId} change={focusOn} back={leaveCloseup}/>
+      {book && closeup && <Modal key="closeup" title="角色特写" wide onClose={closeGallery}>
+        <Closeup id={closeup} ids={book.found.map(({actor})=>actor.id)} level={snapshot.levelId} change={focusOn} back={leaveCloseup}/>
       </Modal>}
-      {gallery && !closeup && <Modal title="比奇堡图鉴" wide onClose={closeGallery}>
-        <div className="gallery-tabs segmented"><button className={gallery === 'defenders' ? 'active' : ''} onClick={() => setGallery('defenders')}><Users />比奇堡居民</button><button className={gallery === 'enemies' ? 'active' : ''} onClick={() => setGallery('enemies')}><Swords />来袭对手</button></div>
-        <div key={gallery} className="almanac-grid" ref={catalogGrid} role="region" aria-label={gallery==='defenders'?'居民卡片':'对手卡片'}>
-          {(gallery === 'defenders' ? DEFENDERS : ENEMIES).map(entry => {
-            const known = snapshot.mode === 'challenge' || campaign || (gallery === 'defenders' ? snapshot.unlockedDefenders.includes(entry.id) : snapshot.seenEnemies.includes(entry.id))
-            return <article key={entry.id} className={`almanac-card ${known ? '' : 'locked'}`}>
-              <div className="portrait-stage">
-                {known&&<button type="button" className="view-actor" aria-label={'放大查看 '+entry.name} data-actor={entry.id}
-                  onClick={()=>{catalogPosition.current={top:catalogGrid.current?.scrollTop??0,id:entry.id};focusOn(entry.id)}}>＋</button>}
-                {campaign && 'cost' in entry && !snapshot.unlockedDefenders.includes(entry.id) && <small>第 {LEVELS.find(l=>l.rewardDefender===entry.id || l.bonusDefender===entry.id)?.id} 关奖励</small>}
-                <Painted id={entry.id}/></div>
-              <h3>{known ? entry.name : '尚未发现'}</h3><span className="resident-role">{known ? entry.title : '冒险解锁'}</span>
-              <p>{known ? entry.description : '未收录'}</p>
-              {known && <dl><div><dt>{'cost' in entry ? '蟹堡' : '护盾'}</dt><dd>{'cost' in entry ? cardCost(snapshot.levelId,entry.id) : entry.shield}</dd></div><div><dt>生命</dt><dd>{entry.health}</dd></div><div><dt>{'healing' in entry ? '治疗' : '伤害'}</dt><dd>{'healing' in entry ? entry.healing : entry.damage}</dd></div></dl>}
-            </article>
-          })}
-        </div>
+      {gallery && book && !closeup && <Modal title="比奇堡图鉴" wide onClose={closeGallery}>
+        <Album shelf={gallery} book={book} grid={catalogGrid} s={snapshot} change={setGallery} open={id=>{
+          catalogPosition.current={top:catalogGrid.current?.scrollTop??0,id}
+          focusOn(id)
+        }}/>
       </Modal>}
     </main>
   )
 }
 
-function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+function Modal({ title, children, onClose, wide = false, variant='' }: { title: string; variant?:string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     const element = ref.current
-    element?.querySelector<HTMLElement>('button, input')?.focus()
+    const first = element?.querySelector<HTMLElement>('[data-default]') ?? element?.querySelector<HTMLElement>('button:not(:disabled), input')
+    first?.focus({preventScroll:true})
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return
       const nodes = [...(element?.querySelectorAll<HTMLElement>('button:not(:disabled),input') ?? [])]
@@ -257,5 +275,5 @@ function Modal({ title, children, onClose, wide = false }: { title: string; chil
     element?.addEventListener('keydown', trap)
     return () => { element?.removeEventListener('keydown', trap); if (previous?.isConnected) previous.focus() }
   }, [])
-  return <div className="modal-backdrop" onClick={e=>{ if(e.target===e.currentTarget) onClose?.() }}><div ref={ref} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}><header><h2>{title}</h2>{onClose && <IconButton title="关闭" onClick={onClose}><X /></IconButton>}</header><div className="modal-content">{children}</div></div></div>
+  return <div className="modal-backdrop" onClick={e=>{ if(e.target===e.currentTarget) onClose?.() }}><div ref={ref} className={`modal ${wide ? 'wide' : ''} ${variant}`} role="dialog" aria-modal="true" aria-label={title}>{variant!=='atlas'&&<OrderPad clip={variant==='break'}/>}<header><h2>{title}</h2>{onClose && <IconButton title="关闭" onClick={onClose}>{variant==='atlas'?<><Paddle back/><span className="atlas-back">返回</span></>:<X />}</IconButton>}</header><div className="modal-content">{children}</div></div></div>
 }
